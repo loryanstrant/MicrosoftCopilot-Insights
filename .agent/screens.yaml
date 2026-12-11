@@ -1,0 +1,5 @@
+# This is an admin dashboard opened in a desktop or laptop browser. There is no
+# phone layout and no mobile app: see DECISIONS.md, 2026-11-19 — "Desktop only".
+# Pages stay usable in a narrow window, but desktop is the only width designed
+# for and the only one a change is required to be screenshotted at.
+screens: [desktop]

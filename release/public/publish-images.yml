@@ -1,0 +1,12 @@
+name: Public distribution information
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    if: github.server_url != 'https://github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain distribution
+        run: echo "Public distribution is a current-source snapshot and bundled Docker ZIP only; no registry delivery."

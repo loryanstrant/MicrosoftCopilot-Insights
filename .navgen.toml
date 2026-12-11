@@ -1,0 +1,2 @@
+# Distribution omits private video assets and authoring code; do not index them.
+excludes = ["docs/video/**", "release/public/**"]

@@ -1,0 +1,65 @@
+# Single-host stack built from this source tree, for evaluation and development.
+#
+# Runs the built images with no bind mounts and no auto-reload. The API image
+# bakes the built SPA in and serves it directly, so there is no separate
+# frontend service and no web port — the dashboard is on ${API_PORT}, over plain
+# HTTP. The database port is published on this machine only. For a production
+# install use the release package (CopilotInsights.cmd or install.sh), which puts
+# an HTTPS proxy in front and publishes nothing else.
+#
+# For local development, layer the dev override on top:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# Host ports are unique per solution so all five can run side by side.
+# This one: Postgres 5437, API 8005. See .env.example.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cowork}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-copilotinsights}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5437}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cowork} -d ${POSTGRES_DB:-copilotinsights}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    # Built locally from this checkout unless API_IMAGE names an image built
+    # elsewhere. Client installs use the release package instead.
+    image: ${API_IMAGE:-copilot-insights/api:local}
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-cowork}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-copilotinsights}}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8005}:8000"
+
+  worker:
+    image: ${WORKER_IMAGE:-copilot-insights/worker:local}
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-cowork}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-copilotinsights}}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

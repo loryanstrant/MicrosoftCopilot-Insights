@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 72" width="420" height="72" role="img" aria-label="Strant Heavy Industries">
+  <title>Strant Heavy Industries</title>
+  <desc>Fictional organisation used to test custom branding. Wordmark for light backgrounds.</desc>
+  <!-- Mark: a gear, rust orange. -->
+  <g transform="translate(8 12)">
+    <path d="M20 0 H28 V7 L34 9 L39 4 L44 9 L39 14 L41 20 H48 V28 H41 L39 34 L44 39 L39 44 L34 39 L28 41 V48 H20 V41 L14 39 L9 44 L4 39 L9 34 L7 28 H0 V20 H7 L9 14 L4 9 L9 4 L14 9 L20 7 Z" fill="#c2410c"/>
+    <path d="M24 16 A8 8 0 1 0 24.01 16 Z" fill="#ffffff"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="70" y="47"
+        font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="32" font-weight="700" letter-spacing="-0.4"
+        fill="#1f2937">strant<tspan fill="#c2410c"> heavy</tspan></text>
+</svg>

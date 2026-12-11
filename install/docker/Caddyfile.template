@@ -1,0 +1,16 @@
+{
+	# Written by the installer. __SITE__, __HTTPS_SUFFIX__ and __TLS__ are filled in.
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+__SITE__:443 {
+	__TLS__
+	encode gzip
+	header -Server
+	reverse_proxy api:8000
+}
+
+http://__SITE__:80 {
+	redir https://__SITE____HTTPS_SUFFIX__{uri} permanent
+}

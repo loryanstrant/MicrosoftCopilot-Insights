@@ -1,0 +1,18 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+frontend/node_modules
+frontend/dist
+.env
+*.md
+docs/
+tests/
+.pytest_cache
+# Session artefacts can contain private source extracts; never send them to a builder.
+_IMAGES/
+_CONSULTANT/
+install/
+release/
+dist/
+!docs/research/references.json

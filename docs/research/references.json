@@ -1,0 +1,302 @@
+{
+ "_about": "References behind Microsoft Copilot Insights' brief-quality scoring (docs/brief-quality.md). The product links to these from About and from coaching pages; 'tags' says where each is relevant. Checked 17 November 2026.",
+ "references": [
+  {
+   "id": "ms-prompts-support",
+   "kind": "microsoft",
+   "publisher": "Microsoft Support",
+   "title": "Get started writing prompts in Microsoft 365 Copilot",
+   "url": "https://support.microsoft.com/en-us/microsoft-365-copilot/get-started-writing-prompts-in-microsoft-365-copilot",
+   "tags": [
+    "framework",
+    "coaching"
+   ]
+  },
+  {
+   "id": "ms-prompts-training",
+   "kind": "microsoft",
+   "publisher": "Microsoft Learn",
+   "title": "Write prompts that get results",
+   "url": "https://learn.microsoft.com/en-us/training/modules/get-ready-work-microsoft-365-copilot/4-write-prompts-that-get-results",
+   "tags": [
+    "framework",
+    "coaching"
+   ]
+  },
+  {
+   "id": "ms-cowork-overview",
+   "kind": "microsoft",
+   "publisher": "Microsoft Learn",
+   "title": "Copilot Cowork overview",
+   "url": "https://learn.microsoft.com/en-us/copilot/cowork/",
+   "tags": [
+    "framework",
+    "cowork"
+   ]
+  },
+  {
+   "id": "ms-cowork-start",
+   "kind": "microsoft",
+   "publisher": "Microsoft Learn",
+   "title": "Get started with Cowork",
+   "url": "https://learn.microsoft.com/en-us/copilot/cowork/get-started",
+   "tags": [
+    "framework",
+    "cowork",
+    "coaching"
+   ]
+  },
+  {
+   "id": "ms-cowork-use",
+   "kind": "microsoft",
+   "publisher": "Microsoft Learn",
+   "title": "Use Cowork",
+   "url": "https://learn.microsoft.com/en-us/copilot/cowork/use-cowork",
+   "tags": [
+    "cowork"
+   ]
+  },
+  {
+   "id": "ms-prompt-coach",
+   "kind": "microsoft",
+   "publisher": "Microsoft Learn",
+   "title": "Prompt Coach agent template",
+   "url": "https://learn.microsoft.com/en-us/plugins/agent-template-prompt-coach",
+   "tags": [
+    "framework",
+    "coaching"
+   ]
+  },
+  {
+   "id": "ms-foundry-evaluators",
+   "kind": "microsoft",
+   "publisher": "Microsoft Learn",
+   "title": "Custom evaluators (Azure AI Foundry)",
+   "url": "https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/custom-evaluators",
+   "tags": [
+    "judge"
+   ]
+  },
+  {
+   "id": "anthropic-multi-agent",
+   "kind": "provider",
+   "publisher": "Anthropic",
+   "title": "How we built our multi-agent research system",
+   "url": "https://www.anthropic.com/research/multi-agent-research-system",
+   "tags": [
+    "framework",
+    "delegation"
+   ]
+  },
+  {
+   "id": "anthropic-prompting",
+   "kind": "provider",
+   "publisher": "Anthropic",
+   "title": "Prompting best practices",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+   "tags": [
+    "framework",
+    "judge"
+   ]
+  },
+  {
+   "id": "anthropic-evals",
+   "kind": "provider",
+   "publisher": "Anthropic",
+   "title": "Develop tests",
+   "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+   "tags": [
+    "judge"
+   ]
+  },
+  {
+   "id": "openai-gpt5-guide",
+   "kind": "provider",
+   "publisher": "OpenAI",
+   "title": "GPT-5 prompting guide",
+   "url": "https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide",
+   "tags": [
+    "framework",
+    "delegation"
+   ]
+  },
+  {
+   "id": "openai-evals",
+   "kind": "provider",
+   "publisher": "OpenAI",
+   "title": "Evaluation best practices",
+   "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+   "tags": [
+    "judge"
+   ]
+  },
+  {
+   "id": "google-workspace-prompts",
+   "kind": "provider",
+   "publisher": "Google",
+   "title": "Writing effective prompts",
+   "url": "https://workspace.google.com/resources/ai/writing-effective-prompts/",
+   "tags": [
+    "framework",
+    "coaching"
+   ]
+  },
+  {
+   "id": "google-prompting-strategies",
+   "kind": "provider",
+   "publisher": "Google",
+   "title": "Prompting strategies (Gemini API)",
+   "url": "https://aistudio.google.com/docs/prompting-strategies",
+   "tags": [
+    "framework"
+   ]
+  },
+  {
+   "id": "g-eval",
+   "kind": "paper",
+   "publisher": "arXiv 2303.16634",
+   "title": "G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment",
+   "url": "https://arxiv.org/abs/2303.16634",
+   "tags": [
+    "judge"
+   ]
+  },
+  {
+   "id": "mt-bench",
+   "kind": "paper",
+   "publisher": "arXiv 2306.05685",
+   "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+   "url": "https://arxiv.org/abs/2306.05685",
+   "tags": [
+    "judge",
+    "bias"
+   ]
+  },
+  {
+   "id": "prometheus",
+   "kind": "paper",
+   "publisher": "arXiv 2310.08491",
+   "title": "Prometheus: Inducing Fine-grained Evaluation Capability in Language Models",
+   "url": "https://arxiv.org/abs/2310.08491",
+   "tags": [
+    "judge"
+   ]
+  },
+  {
+   "id": "tick",
+   "kind": "paper",
+   "publisher": "arXiv 2410.03608",
+   "title": "TICKing All the Boxes: Generated Checklists Improve LLM Evaluation and Generation",
+   "url": "https://arxiv.org/abs/2410.03608",
+   "tags": [
+    "judge",
+    "checklist"
+   ]
+  },
+  {
+   "id": "checkeval",
+   "kind": "paper",
+   "publisher": "arXiv 2403.18771",
+   "title": "CheckEval: A reliable LLM-as-a-Judge framework for evaluating text generation using checklists",
+   "url": "https://arxiv.org/abs/2403.18771",
+   "tags": [
+    "judge",
+    "checklist"
+   ]
+  },
+  {
+   "id": "self-preference",
+   "kind": "paper",
+   "publisher": "arXiv 2404.13076",
+   "title": "LLM Evaluators Recognize and Favor Their Own Generations",
+   "url": "https://arxiv.org/abs/2404.13076",
+   "tags": [
+    "bias"
+   ]
+  },
+  {
+   "id": "coin-flip-judge",
+   "kind": "paper",
+   "publisher": "arXiv 2606.13685",
+   "title": "The Coin Flip Judge? Reliability and Bias in LLM-as-a-Judge Evaluation",
+   "url": "https://arxiv.org/abs/2606.13685",
+   "tags": [
+    "judge",
+    "repeatability"
+   ]
+  },
+  {
+   "id": "judge-reliability-harness",
+   "kind": "paper",
+   "publisher": "arXiv 2603.05399",
+   "title": "Judge Reliability Harness: Stress Testing the Reliability of LLM Judges",
+   "url": "https://arxiv.org/abs/2603.05399",
+   "tags": [
+    "bias",
+    "repeatability"
+   ]
+  },
+  {
+   "id": "consistency-vs-reliability",
+   "kind": "paper",
+   "publisher": "arXiv 2609.13824",
+   "title": "When Consistency Does Not Mean Reliability: Evaluating Local LLM Judges Against Human Ratings",
+   "url": "https://arxiv.org/abs/2609.13824",
+   "tags": [
+    "repeatability",
+    "calibration"
+   ]
+  },
+  {
+   "id": "judge-design-choices",
+   "kind": "paper",
+   "publisher": "arXiv 2610.05094",
+   "title": "How Much Do LLM-as-a-Judge Design Choices Matter? A Systematic Comparison of Prompt Designs, Rating Scales, and Models",
+   "url": "https://arxiv.org/abs/2610.05094",
+   "tags": [
+    "judge",
+    "repeatability"
+   ]
+  },
+  {
+   "id": "multilingual-judge",
+   "kind": "paper",
+   "publisher": "arXiv 2505.12201",
+   "title": "How Reliable is Multilingual LLM-as-a-Judge?",
+   "url": "https://arxiv.org/abs/2505.12201",
+   "tags": [
+    "languages"
+   ]
+  },
+  {
+   "id": "hada-multilingual",
+   "kind": "paper",
+   "publisher": "arXiv 2309.07462",
+   "title": "Are Large Language Model-based Evaluators the Solution to Scaling Up Multilingual Evaluation?",
+   "url": "https://arxiv.org/abs/2309.07462",
+   "tags": [
+    "languages"
+   ]
+  },
+  {
+   "id": "finno-ugric",
+   "kind": "paper",
+   "publisher": "arXiv 2602.02287",
+   "title": "Cross-Lingual Stability of LLM Judges Under Controlled Generation: Evidence from Finno-Ugric Languages",
+   "url": "https://arxiv.org/abs/2602.02287",
+   "tags": [
+    "languages"
+   ]
+  },
+  {
+   "id": "translate-then-detect",
+   "kind": "paper",
+   "publisher": "arXiv 2509.14493",
+   "title": "Translate, then Detect: Leveraging Machine Translation for Cross-Lingual Toxicity Classification",
+   "url": "https://arxiv.org/abs/2509.14493",
+   "tags": [
+    "languages"
+   ]
+  }
+ ]
+}

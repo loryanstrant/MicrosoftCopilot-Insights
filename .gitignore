@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+dist/
+
+# Env and secrets
+.env
+*.local
+*-credentials.local.txt
+
+# Node and frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# azd
+.azure/
+
+# Scratch screenshots and exports from local sessions
+debug-*.png
+audit-*.png
+
+# Local calibration recovery records and unredacted Azure evidence
+.judge-work/
+
+# Raw output of tests/scale/time_live_pages.py; the figures go in docs/scale-results.md
+live-page-timings.json
+
+# Working directory of a full-size scale run: its logs, its frozen copy of the
+# measured commit, and the scratch database credentials it generates. The
+# figures go in docs/scale-results.md; none of this belongs in the repository.
+_scale/
+
+# Generated inside each container image; never a source-controlled build date.
+/shared/build.json

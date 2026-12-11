@@ -1,0 +1,41 @@
+{
+  "_readme": "Optional. Copy this file to CopilotInsights.settings.json (beside CopilotInsights.cmd) and change what your organisation needs; delete any line to keep the default. Setup keeps a copy in %LOCALAPPDATA%\\CopilotInsights, so later packages use the same settings without this file. Names and network ranges apply when Copilot Insights is first installed in Azure; updates only replace the software.",
+
+  "m365": {
+    "appRegistrationName": "Microsoft Copilot Insights",
+    "groups": {
+      "admins": "Copilot Insights - Administrators",
+      "orgView": "Copilot Insights - Organisation view",
+      "execView": "Copilot Insights - Executive view"
+    }
+  },
+
+  "azure": {
+    "subscriptionId": "",
+    "region": "australiaeast",
+    "resourceGroup": "rg-copilot-insights",
+    "namePrefix": "cowork",
+    "resourceNames": {
+      "logAnalytics": "",
+      "identity": "",
+      "vnet": "",
+      "postgres": "",
+      "keyVault": "",
+      "registry": "",
+      "environment": "",
+      "api": "",
+      "worker": ""
+    },
+    "allowedIpRanges": [],
+    "network": {
+      "vnet": "10.40.0.0/16",
+      "appsSubnet": "10.40.0.0/23",
+      "databaseSubnet": "10.40.2.0/24"
+    },
+    "tags": {}
+  },
+
+  "billing": {
+    "subscriptionIds": []
+  }
+}

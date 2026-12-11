@@ -1,0 +1,51 @@
+[project]
+name = "microsoft-copilot-insights"
+version = "0.1.1"
+description = "Microsoft Copilot Insights: Copilot conversation history from Microsoft Graph -> Postgres -> dashboard"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy[asyncio]>=2.0",
+    "alembic>=1.13",
+    "httpx>=0.27",
+    "msal>=1.30",
+    "apscheduler>=3.10",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "psycopg[binary]>=3.2",
+    "cryptography>=42",
+    "PyJWT>=2.9",
+    "bcrypt>=4.1",
+    "python-multipart>=0.0.9",
+    "openai>=1.40",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "aiosqlite>=0.20",
+    "asgi-lifespan>=2.1",
+]
+
+[tool.setuptools]
+packages = ["shared", "api", "worker"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "scale: runs the whole product against a fake tenant; minutes, not seconds",
+    "judge: runs the brief-quality gates against the real model; needs a key and costs money",
+]
+# The scale tests are excluded by default so the ordinary run stays quick. CI
+# runs them as their own job with `-m scale`, which wins because addopts are
+# prepended to the command line rather than replacing it.
+addopts = "-m 'not scale'"
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"

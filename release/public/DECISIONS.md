@@ -1,0 +1,54 @@
+# Architecture and product boundaries
+
+This is a public architecture summary, not a historical decision log.
+
+## Self-hosted application
+
+The backend uses Python 3.12 and FastAPI, with a React/TypeScript frontend and
+PostgreSQL 16. Separate API and worker services support interactive reporting and
+background collection/analysis. Docker is the bounded Linux/amd64 preview route;
+Windows/Azure installation remains unverified.
+
+## Prompts only
+
+Collection retains user prompts and permitted audit metadata, not Copilot response
+text. Raw source copies and model context follow the same rule. Existing response
+copies in older databases, exports or backups are not automatically removed by
+changing the collector; remediation and recovery require their own verified process.
+Outcomes, completion rates, response counts, working/waiting periods and empty-run
+results cannot be measured and must remain unavailable rather than zero.
+
+## Figures and model egress
+
+SQL and application code compute reported figures and score arithmetic. The model
+supplies structured assessments and wording, with validation and clamping; it is
+not used for arithmetic. Eligible opening and bounded later user prompts, permitted
+audit metadata and short analysis summaries leave the host for the configured
+model deployment. Self-hosting is not a promise of no model egress. Responses are
+not sent. Conversation/task credit allocations are labelled estimates, not measured
+response duration. Credits and Azure currency spend are not two additive bills.
+
+## Five roles
+
+| Role | Boundary |
+| --- | --- |
+| Person | Own coaching only |
+| Executive | Aggregated reports without names |
+| Organisation view | Named reporting without prompt text |
+| Prompt reader | Adds user-prompt text, never responses |
+| Administrator | Operates the application without reporting access |
+
+No role permits response retention. Coaching and governance signals support
+self-improvement and adoption, never employee performance management.
+
+## Qualified evidence
+
+The preview is a prerelease, not stable. Build completion, scan completion and
+installation acceptance are distinct evidence. Cross-version upgrades and
+large-tenant performance remain unverified. Two-source reporting defaults to
+validation-only; collection success does not activate a reporting revision.
+
+See [deployment](docs/deploy.md), [privacy and data](docs/implementation/07-privacy-and-data.md),
+[two-source operations](docs/implementation/dual-source-operations.md),
+[credit source contract](docs/sources/copilot-credits.md) and
+[release preparation](release/README.md).

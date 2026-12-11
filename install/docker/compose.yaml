@@ -1,0 +1,90 @@
+# Microsoft Copilot Insights - Docker installation.
+#
+# Written by the installer into the installation folder, next to .env (secrets,
+# readable only by the installing account) and Caddyfile (HTTPS). Start, stop
+# and update with the scripts in the same folder rather than editing this file.
+#
+# Services:
+#   proxy  - Caddy: HTTPS on ${HTTPS_PORT}, redirects ${HTTP_PORT} to HTTPS
+#   api    - the dashboard and API (not published; only the proxy reaches it)
+#   worker - scheduled collection (no ports)
+#   db     - PostgreSQL (not published; only api and worker reach it)
+name: copilot-insights
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:?}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cowork
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: copilotinsights
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cowork -d copilotinsights"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  api:
+    image: copilot-insights/api:${APP_VERSION:?}
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://cowork:${POSTGRES_PASSWORD}@db:5432/copilotinsights
+      APP_ENV: production
+      RUN_MIGRATIONS_ON_STARTUP: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [backend, frontend]
+
+  worker:
+    image: copilot-insights/worker:${APP_VERSION:?}
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://cowork:${POSTGRES_PASSWORD}@db:5432/copilotinsights
+      APP_ENV: production
+      RUN_MIGRATIONS_ON_STARTUP: "false"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend]
+
+  proxy:
+    image: ${CADDY_IMAGE:?}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certificates:/certificates:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [frontend]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  backend:
+  frontend:
