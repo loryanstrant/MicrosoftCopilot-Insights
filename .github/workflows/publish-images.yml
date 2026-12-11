@@ -9,4 +9,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Explain distribution
-        run: echo "Public distribution is a current-source snapshot and bundled Docker ZIP only; no registry delivery."
+        run: echo "Private-registry delivery is disabled here; approved preview images use the separate manual GHCR workflow."

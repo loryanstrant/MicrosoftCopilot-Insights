@@ -8,6 +8,10 @@ separate evaluation route and needs host Python 3, Docker Engine and Docker Comp
 Follow **2A** for a Linux server (recommended) or **2B** for a Windows PC. Skip this section if you
 are installing in Azure (section 3).
 
+The same versioned images also have an approved [GHCR delivery route](../../release/ghcr.md).
+The packaged installer remains the recommended route; pulling images alone does not set up
+settings, HTTPS or backups.
+
 ## 2A Linux server
 
 **Who:** the installer, with someone who can sign in to the server as an administrator (`sudo`).

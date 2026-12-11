@@ -3,8 +3,8 @@
 This maintainer guide describes the 0.1.1 public-preview packaging contract, with
 planned tag `v0.1.1`: a prerelease, not stable and not evidence of publication.
 The supported preview scope is bounded Linux/amd64 Docker pilots. Distribution is
-a reviewed current-source snapshot and bundled Docker ZIP only, with no Git history,
-video or GHCR delivery. Windows/Azure installation, cross-version upgrades and
+a reviewed current-source snapshot, bundled Docker ZIP and separately approved manual
+GHCR delivery of the same versioned images, with no Git history or video. Windows/Azure installation, cross-version upgrades and
 large-tenant performance remain unverified.
 
 Operators should start with the [installation guide](../docs/deploy.md),
@@ -75,9 +75,10 @@ insufficient; same-version success does not validate cross-version upgrades.
 ## Publication
 
 Follow [the publication procedure](publish.md). Disable GitHub Actions before the
-first push and keep them disabled. The mirror workflow's `build` job is guarded by
-`github.server_url != 'https://github.com'` and only echoes distribution information.
-Do not copy private registry credentials or add image publishing.
+first push. The separately approved GHCR route enables only the dedicated manual
+workflow after disabling unrelated workflows. The private-registry mirror workflow's
+`build` job remains guarded by `github.server_url != 'https://github.com'`.
+Do not copy private registry credentials. See [container image delivery](ghcr.md).
 
 Review the exact snapshot, archive, maps, screenshots, notices and scan results for
 excluded or identifying material. A scanner cannot establish that all content is

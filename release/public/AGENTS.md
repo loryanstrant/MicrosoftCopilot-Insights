@@ -18,5 +18,7 @@ Use fictional data for examples and screenshots.
 
 Make focused changes and document checks and remaining limitations. Build output
 is a candidate, not publication or security certification. Keep the mirror workflow
-inert and do not add registry delivery. Consult [SECURITY.md](SECURITY.md) for
+inert. Only the dedicated manually triggered GHCR workflow may publish the
+accepted preview images; never transfer private registry credentials or publish
+a private-source build. See [container image delivery](release/ghcr.md). Consult [SECURITY.md](SECURITY.md) for
 security reporting and [third-party notices](THIRD-PARTY-NOTICES.md) for asset terms.

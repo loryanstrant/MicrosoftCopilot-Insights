@@ -1,0 +1,28 @@
+name: Publish accepted preview to GHCR
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-accepted-preview-0.1.1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.server_url == 'https://github.com' && github.repository == 'loryanstrant/MicrosoftCopilot-Insights' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Validate and publish the accepted image archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/publish_ghcr.py

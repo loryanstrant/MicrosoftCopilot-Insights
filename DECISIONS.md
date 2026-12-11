@@ -41,6 +41,14 @@ response duration. Credits and Azure currency spend are not two additive bills.
 No role permits response retention. Coaching and governance signals support
 self-improvement and adoption, never employee performance management.
 
+## Container image delivery
+
+A dedicated manual GitHub workflow publishes only the accepted preview images to
+GHCR, without rebuilding or transferring private registry credentials. Existing
+version tags with different content are refused. Repository linkage, package
+visibility and anonymous access are separate checks. The ZIP remains unchanged;
+see [container image delivery](release/ghcr.md).
+
 ## Qualified evidence
 
 The preview is a prerelease, not stable. Build completion, scan completion and

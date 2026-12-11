@@ -3,8 +3,9 @@
 This is a maintainer procedure, not an executing publication action or evidence of
 availability. The planned `v0.1.1` is a 0.1.1 prerelease, not stable/latest. Scope is
 bounded Linux/amd64 pilots: a reviewed current-source snapshot and bundled Docker
-ZIP only. Do not distribute Git history or video, add GHCR delivery or transfer
-private registry credentials. Windows/Azure installation, cross-version upgrades
+ZIP plus separately approved manual GHCR delivery of the same versioned images.
+Do not distribute Git history or video or transfer private registry credentials.
+See [container image delivery](ghcr.md) for the dedicated publication procedure. Windows/Azure installation, cross-version upgrades
 and large-tenant performance remain unverified.
 
 Operators start with [deployment](../docs/deploy.md),
@@ -48,10 +49,11 @@ These links do not establish that a release exists.
 ## Publish the curated snapshot and tested ZIP
 
 1. Disable GitHub Actions **before the first push** and confirm the setting. Keep
-   Actions disabled. Check that the public workflow's `build` job has
+   unrelated workflows disabled before enabling only the dedicated manual GHCR
+   workflow. Check that the private-registry public workflow's `build` job has
    `if: github.server_url != 'https://github.com'` and only echoes the source-plus-ZIP
    distribution explanation. The guard supplements disabled Actions; it does not
-   authorise registry delivery. No private registry credentials may be transferred.
+   authorise private-registry delivery. No private registry credentials may be transferred.
 2. Inspect destination refs and contents and preserve unrelated work. Publish only
    the reviewed current-source snapshot with fresh public history, never an
    all-refs/history mirror or old branches and tags. Verify the maps and contents
@@ -59,13 +61,13 @@ These links do not establish that a release exists.
 3. Attach only the exact accepted Docker ZIP and its checksum, inventories and
    unfiltered vulnerability results to the `v0.1.1` prerelease. Include installation,
    privacy, security, third-party notices and known limitations. Do not label it
-   stable/latest or advertise public registry image pulls.
+   stable/latest. Advertise registry pulls only after the separate GHCR checks pass.
 4. From an unauthenticated clean Linux/amd64 environment, download the public ZIP,
    verify hashes and prove packaged installation works without host Python or
    private registry access. Inspect notices, release links and documentation as
    downloaded, not only in the source worktree.
 5. Record the public snapshot identity, exact release checksum, acceptance evidence
-   and remaining limitations. Confirm destination refs and disabled Actions after
+   and remaining limitations. Confirm destination refs and disabled unrelated workflows after
    publication. Package creation alone never establishes publication success.
 
 See [third-party notices](../THIRD-PARTY-NOTICES.md),

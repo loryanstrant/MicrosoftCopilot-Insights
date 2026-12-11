@@ -13,8 +13,10 @@ user prompts.
 > Linux/amd64 pilots, with a planned `v0.1.1` prerelease, not a stable release or a claim
 > that a package has been published. Windows/Azure installers and the one-click Azure
 > route remain unverified; cross-version upgrades and large-tenant performance are not qualified.
-> Public distribution is limited to a current-source snapshot and Docker ZIP: no video,
-> private Git history or GHCR delivery. Canonical source and history remain in Gitea.
+> Public distribution includes a current-source snapshot, Docker ZIP and approved GHCR delivery
+> of the same versioned preview images: no video or private Git history. Canonical source and
+> history remain in Gitea. See [container image delivery](release/ghcr.md) for package links,
+> pull commands and publication status checks.
 > Start with the [installation guide](docs/deploy.md) and [security information](SECURITY.md).
 > Public destination: [source repository](https://github.com/loryanstrant/MicrosoftCopilot-Insights)
 > and [preview releases](https://github.com/loryanstrant/MicrosoftCopilot-Insights/releases).

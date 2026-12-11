@@ -16,6 +16,9 @@ Linux/amd64 Docker pilots.
   not language-model arithmetic. Conversation-level credits are estimates.
 - Supplies a current-source snapshot and bundled Docker ZIP; installation does
   not require a registry login or host Python.
+- Adds separately approved manual GHCR delivery of the same accepted images, with
+  fixed ZIP validation and versioned tags. Package visibility and anonymous pulls
+  are verified separately; see [container image delivery](release/ghcr.md).
 
 Windows/Azure installation, cross-version upgrades and large-tenant performance
 remain unverified. Outcomes, completion rates, response counts, working/waiting
