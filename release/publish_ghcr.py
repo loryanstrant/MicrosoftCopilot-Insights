@@ -109,13 +109,23 @@ def validate_package(package: Path, destination: Path) -> dict:
         return result
 
 
+class RefuseRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Refusing authenticated registry redirect")
+
+
+def authenticated_open(request: urllib.request.Request, *, timeout: int):
+    # Check redirects in the transport, before Authorization can be forwarded.
+    return urllib.request.build_opener(RefuseRedirects()).open(request, timeout=timeout)
+
+
 def registry_token(component: str, credential: str, actor: str) -> str:
     scope = f"repository:loryanstrant/microsoftcopilot-insights/{component}:pull,push"
     query = urllib.parse.urlencode({"service": "ghcr.io", "scope": scope})
     basic = base64.b64encode(f"{actor}:{credential}".encode()).decode()
     request = urllib.request.Request("https://ghcr.io/token?" + query,
                                      headers={"Authorization": "Basic " + basic})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with authenticated_open(request, timeout=60) as response:
         return json.load(response)["token"]
 
 
@@ -123,7 +133,7 @@ def remote_manifest(component: str, token: str) -> tuple[dict, str] | None:
     url = f"https://ghcr.io/v2/loryanstrant/microsoftcopilot-insights/{component}/manifests/{VERSION}"
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + token, "Accept": ACCEPT})
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with authenticated_open(request, timeout=60) as response:
             raw = response.read()
             digest = "sha256:" + hashlib.sha256(raw).hexdigest()
             require(response.headers.get("Docker-Content-Digest") == digest, "Registry digest mismatch")
@@ -136,8 +146,9 @@ def remote_manifest(component: str, token: str) -> tuple[dict, str] | None:
 
 def check_remote(remote: tuple[dict, str] | None, expected: dict) -> None:
     if remote is not None:
-        manifest, _ = remote
-        require(manifest.get("config", {}).get("digest") == expected["config"]
+        manifest, digest = remote
+        require(digest == expected["manifest"]
+                and manifest.get("config", {}).get("digest") == expected["config"]
                 and [v["digest"] for v in manifest.get("layers", [])] == expected["layers"],
                 "Existing version tag has different image content; refusing replacement")
 
@@ -156,7 +167,7 @@ def registry_request(url: str, token: str, *, method: str, data: bytes | None = 
     request = urllib.request.Request(url, data=data, method=method,
                                      headers={"Authorization": "Bearer " + token,
                                               "Content-Type": content_type})
-    return urllib.request.urlopen(request, timeout=120)
+    return authenticated_open(request, timeout=120)
 
 
 def push_image(component: str, image: dict, token: str) -> None:

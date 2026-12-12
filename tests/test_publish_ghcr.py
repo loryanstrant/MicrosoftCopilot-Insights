@@ -2,8 +2,11 @@
 import hashlib
 import io
 import json
+from email.message import Message
 from pathlib import Path
 import tarfile
+import urllib.request
+import urllib.response
 import zipfile
 
 import pytest
@@ -120,12 +123,22 @@ def test_unsafe_zip_members_refused(package, name):
 
 
 def test_existing_version_must_match_config_and_layers():
-    expected = {"config": "sha256:approved", "layers": ["sha256:layer"]}
+    expected = {"config": "sha256:approved", "layers": ["sha256:layer"],
+                "manifest": "sha256:remote"}
     publisher.check_remote(None, expected)
     publisher.check_remote(({"config": {"digest": expected["config"]},
                              "layers": [{"digest": "sha256:layer"}]}, "sha256:remote"), expected)
     with pytest.raises(ValueError, match="refusing replacement"):
         publisher.check_remote(({"config": {"digest": "sha256:different"}, "layers": []}, "x"), expected)
+
+
+def test_existing_manifest_must_match_even_with_accepted_config_and_layers():
+    expected = {"config": "sha256:approved", "layers": ["sha256:layer"],
+                "manifest": "sha256:accepted"}
+    different_manifest = {"config": {"digest": expected["config"]},
+                          "layers": [{"digest": "sha256:layer", "mediaType": "wrong"}]}
+    with pytest.raises(ValueError, match="refusing replacement"):
+        publisher.check_remote((different_manifest, "sha256:different"), expected)
 
 
 def test_workflow_guard_precedes_credentials_or_network(monkeypatch, tmp_path):
@@ -143,7 +156,7 @@ def test_all_destination_checks_precede_upload(monkeypatch, tmp_path):
     monkeypatch.setattr(publisher, "remote_manifest", lambda *args: ({"config": {"digest": "wrong"}}, "x"))
     monkeypatch.setattr(publisher, "push_image", lambda *a: pytest.fail("No upload may run"))
     with pytest.raises(ValueError, match="refusing replacement"):
-        publisher.publish({"api": {"config": "approved", "layers": []}})
+        publisher.publish({"api": {"config": "approved", "layers": [], "manifest": "accepted"}})
 
 
 def test_workflow_is_manual_github_only_with_job_scoped_package_write():
@@ -163,7 +176,8 @@ def test_successful_publication_checks_all_targets_then_uploads(monkeypatch):
     monkeypatch.setenv("GH_TOKEN", "offline-standin")
     monkeypatch.setenv("GITHUB_ACTOR", "offline")
     monkeypatch.setattr(publisher, "registry_token", lambda *args: "offline-standin")
-    expected = {"config": "sha256:accepted", "layers": ["sha256:layer"]}
+    expected = {"config": "sha256:accepted", "layers": ["sha256:layer"],
+                "manifest": "sha256:remote"}
     state = {}
     events = []
     def remote(component, token):
@@ -218,3 +232,99 @@ def test_exact_oci_blobs_and_manifest_are_uploaded(package, monkeypatch):
 def test_registry_credentials_cannot_follow_untrusted_upload_locations(url):
     with pytest.raises(ValueError, match="credential redirect"):
         publisher.registry_request(url, "offline-standin", method="PUT", data=b"")
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize("location", ["https://external.example/receive",
+                                     "http://ghcr.io/v2/receive",
+                                     "https://ghcr.io/v2/other"])
+@pytest.mark.parametrize("operation", ["token", "manifest", "HEAD", "POST", "PUT"])
+def test_authenticated_requests_refuse_redirects(monkeypatch, status, location, operation):
+    requests = []
+
+    class Transport(urllib.request.HTTPSHandler, urllib.request.HTTPHandler):
+        def https_open(self, request):
+            requests.append(request)
+            headers = Message()
+            headers["Location"] = location
+            response = urllib.response.addinfourl(io.BytesIO(b""), headers,
+                                                  request.full_url, status)
+            response.msg = "offline redirect"
+            return response
+
+        http_open = https_open
+
+    build_opener = urllib.request.build_opener
+
+    def offline_opener(*handlers):
+        return build_opener(Transport(), *handlers)
+
+    monkeypatch.setattr(urllib.request, "build_opener", offline_opener)
+    monkeypatch.setattr(urllib.request, "urlopen", offline_opener().open)
+    with pytest.raises(ValueError, match="authenticated registry redirect"):
+        if operation == "token":
+            publisher.registry_token("api", "offline-standin", "offline")
+        elif operation == "manifest":
+            publisher.remote_manifest("api", "offline-standin")
+        else:
+            publisher.registry_request("https://ghcr.io/v2/test/blobs/sha256:fake",
+                                       "offline-standin", method=operation,
+                                       data=b"offline bytes" if operation != "HEAD" else None)
+    assert len(requests) == 1
+    assert requests[0].get_header("Authorization")
+    assert requests[0].host == "ghcr.io"
+
+
+@pytest.mark.parametrize("status", [200, 404])
+@pytest.mark.parametrize("operation", ["token", "manifest", "HEAD", "POST", "PUT"])
+def test_authenticated_direct_requests_keep_success_and_not_found(monkeypatch, status, operation):
+    from urllib.error import HTTPError
+
+    body = json.dumps({"token": "offline-result", "config": {"digest": "sha256:accepted"}}).encode()
+    requests = []
+
+    class Transport(urllib.request.HTTPSHandler):
+        def https_open(self, request):
+            requests.append(request)
+            headers = Message()
+            headers["Docker-Content-Digest"] = "sha256:" + digest(body)
+            response = urllib.response.addinfourl(io.BytesIO(body), headers,
+                                                  request.full_url, status)
+            response.msg = "offline response"
+            return response
+
+    build_opener = urllib.request.build_opener
+    monkeypatch.setattr(urllib.request, "build_opener",
+                        lambda *handlers: build_opener(Transport(), *handlers))
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: pytest.fail("Unsafe opener used"))
+
+    def request():
+        if operation == "token":
+            return publisher.registry_token("api", "offline-standin", "offline")
+        if operation == "manifest":
+            return publisher.remote_manifest("api", "offline-standin")
+        with publisher.registry_request("https://ghcr.io/v2/test/blobs/sha256:fake",
+                                        "offline-standin", method=operation,
+                                        data=b"offline bytes" if operation != "HEAD" else None) as response:
+            return response.read()
+
+    if status == 404 and operation != "manifest":
+        with pytest.raises(HTTPError) as error:
+            request()
+        assert error.value.code == 404
+    else:
+        result = request()
+        if status == 404:
+            assert result is None
+        elif operation == "token":
+            assert result == "offline-result"
+        elif operation == "manifest":
+            assert result == (json.loads(body), "sha256:" + digest(body))
+        else:
+            assert result == body
+    assert len(requests) == 1
+    expected_method = "GET" if operation in ("token", "manifest") else operation
+    assert requests[0].get_method() == expected_method
+    assert requests[0].get_header("Authorization")
+    if operation in ("POST", "PUT"):
+        assert requests[0].data == b"offline bytes"

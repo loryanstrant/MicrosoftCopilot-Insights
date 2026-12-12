@@ -19,6 +19,9 @@ Linux/amd64 Docker pilots.
 - Adds separately approved manual GHCR delivery of the same accepted images, with
   fixed ZIP validation and versioned tags. Package visibility and anonymous pulls
   are verified separately; see [container image delivery](release/ghcr.md).
+- Refuses HTTP redirects for authenticated registry requests, including token,
+  manifest and upload requests. Existing tags must match the accepted manifest
+  digest as well as config and layers; the accepted image bytes are unchanged.
 
 Windows/Azure installation, cross-version upgrades and large-tenant performance
 remain unverified. Outcomes, completion rates, response counts, working/waiting

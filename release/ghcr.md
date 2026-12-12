@@ -52,10 +52,15 @@ not a new security certification. See [security information](../SECURITY.md).
    ZIP and checks the fixed SHA-256, release/source identity and all four image
    archives/configs/platforms before any push. It copies the OCI blobs and manifest
    byte-for-byte, without Docker recompression. It checks all destinations first
-   and refuses different existing version content. It never builds or changes
-   image labels. After pushing, remote configs and compressed layer digests must
-   match. The job summary and `ghcr-publication.json` identify remote digests;
-   they deliberately do not claim public visibility.
+   and refuses existing version tags unless the manifest digest, config and
+   compressed layer digests all match the accepted image. It never builds or
+   changes image labels. After pushing, remote configs and compressed layer digests must
+   match. Authenticated token, manifest and upload requests refuse HTTP redirects,
+   including same-host redirects, before forwarding authentication or image bytes.
+   The unsigned public ZIP download may follow redirects and is checked against
+   the fixed accepted checksum before use. The job summary and
+   `ghcr-publication.json` identify remote digests; they deliberately do not claim
+   public visibility.
 5. Open each package's **Package settings**, then **Change visibility**, select
    **Public** and confirm the displayed package name. GitHub initially creates
    packages private even for a public linked repository. Confirm repository
