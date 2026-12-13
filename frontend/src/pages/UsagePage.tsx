@@ -14,7 +14,8 @@ import FilterBar from "../components/FilterBar";
 import DataTable, { type Column } from "../components/DataTable";
 import ExportButton from "../components/ExportButton";
 import MultiSelect from "../components/MultiSelect";
-import { metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
+import { ReportLink } from "../filters/ReportNavigation";
 import { appTrendPanels, type AppTrendSort } from "../lib/appTrends";
 import { copilotAppName } from "../lib/copilotApps";
 import { fmtDate, fmtMonth, num1 } from "../lib/format";
@@ -42,13 +43,15 @@ const counts = <T extends Counts>(): Column<T>[] => [
   { key: "avg", header: "Avg / conv.", type: "number", align: "right", accessor: (r) => r.avg, render: (r) => num1(r.avg), filterable: false },
 ];
 const APP_COLUMNS: Column<AppRow>[] = [
-  { key: "app_name", header: "App", accessor: (r) => copilotAppName(r.app_name), render: (r) => <AppTrendLabel app={r.app_name} /> },
+  { key: "app_name", header: "App", accessor: (r) => copilotAppName(r.app_name), render: (r) =>
+    <ReportLink to="/conversations" patch={{ apps: [r.app_name] }}><AppTrendLabel app={r.app_name} /></ReportLink> },
   ...counts<AppRow>(),
   { key: "users", header: "Users", type: "number", align: "right", accessor: (r) => r.users, filterable: false },
   { key: "last_use", header: "Last use", className: "whitespace-nowrap", type: "date", align: "right", accessor: (r) => r.last_use, render: (r) => fmtDate(r.last_use), filterable: false },
 ];
 const USER_COLUMNS: Column<UserRow>[] = [
-  { key: "name", header: "User", accessor: (r) => r.name },
+  { key: "name", header: "User", accessor: (r) => r.name, render: r =>
+    <ReportLink to="/conversations" patch={{ users: [r.user_id] }}>{r.name}</ReportLink> },
   { key: "department", header: "Department", className: "whitespace-nowrap", accessor: (r) => r.department, filter: "select" },
   ...counts<UserRow>(),
   { key: "days_since_last", header: "Days since last", type: "number", align: "right", accessor: (r) => r.days_since_last, filterable: false },
@@ -58,19 +61,15 @@ const CHAT_TYPES = ["Work", "Web", "Temporary"].map((value) => ({ value, label: 
 export default function UsagePage() {
   const filters = useFilters();
   const { theme } = useTheme();
-  const [measure, setMeasure] = useState<AdoptionMeasure>("prompts");
-  const [sort, setSort] = useState<AppTrendSort>("usage");
+  const [measure, setMeasure] = useReportState<AdoptionMeasure>("measure", "prompts");
+  const [sort, setSort] = useReportState<AppTrendSort>("sort", "usage");
   const [result, setResult] = useState<{ query: string; report: UsageDetail | null }>();
-  const [offices, setOffices] = useState<string[]>([]);
-  const [chatTypes, setChatTypes] = useState<string[]>([]);
+  const { offices = [], chatTypes = [] } = filters;
   const [options, setOptions] = useState<{ apps: string[]; offices: string[]; includeExcluded: boolean }>();
   const { includeExcluded } = filters;
   const appOptions = options?.includeExcluded === includeExcluded ? options.apps : [];
-  const params = new URLSearchParams(metricsQuery(filters));
-  offices.forEach((office) => params.append("office", office));
-  chatTypes.forEach((kind) => params.append("chat_type", kind));
-  const query = params.size ? `?${params}` : "";
-  const activeCount = filters.activeCount + offices.length + chatTypes.length;
+  const query = metricsQuery(filters);
+  const activeCount = filters.activeCount;
 
   useEffect(() => {
     let active = true;
@@ -127,11 +126,9 @@ export default function UsagePage() {
       <FilterBar
         appOptions={[...new Set([...appOptions, ...filters.apps])]}
         afterDates={<AdoptionControls measure={measure} onMeasure={setMeasure} />}
-        extraActiveCount={offices.length + chatTypes.length}
-        onResetExtra={() => { setOffices([]); setChatTypes([]); }}
         extraFilters={<>
-          <MultiSelect label="Office" allLabel="All offices" options={(options?.offices ?? []).map((office) => ({ value: office, label: office }))} selected={offices} onChange={setOffices} />
-          <MultiSelect label="Chat type" allLabel="All chat types" options={CHAT_TYPES} selected={chatTypes} onChange={setChatTypes} />
+          <MultiSelect label="Office" allLabel="All offices" options={(options?.offices ?? []).map((office) => ({ value: office, label: office }))} selected={offices} onChange={offices => filters.set({ offices })} />
+          <MultiSelect label="Chat type" allLabel="All chat types" options={CHAT_TYPES} selected={chatTypes} onChange={chatTypes => filters.set({ chatTypes })} />
         </>}
       />
 

@@ -3,13 +3,13 @@ import { createPortal } from "react-dom";
 import { api } from "../api/client";
 import type { ScheduleDetail, ScheduleRow } from "../api/types";
 import DataTable, { type Column } from "../components/DataTable";
-import EmptyState from "../components/EmptyState";
+import { useSpecialistReport } from "./useSpecialistReport";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import RestrictedText from "../components/RestrictedText";
 import SourceNote from "../components/SourceNote";
 import TaskDrawer from "../components/TaskDrawer";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
 import { useEventTime } from "../auth/AuthContext";
 import { fmtCredits, fmtCreditsMoney, fmtDate } from "../lib/format";
 import { useCreditPrice } from "../lib/useCreditPrice";
@@ -82,7 +82,7 @@ export function scheduleColumns(showPerson: boolean): Column<ScheduleRow>[] {
     },
     {
       key: "credits",
-      header: "Credits",
+      header: "Est. credits",
       type: "number",
       align: "right",
       accessor: (r) => r.credits,
@@ -217,7 +217,7 @@ export function ScheduleDrawer({
                 {detail.text_hidden && !detail.brief ? (
                   <RestrictedText prompts={detail.prompt_count} words={detail.word_count} />
                 ) : (
-                  <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                  <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                     {detail.brief}
                   </div>
                 )}
@@ -239,7 +239,7 @@ export function ScheduleDrawer({
                       <button
                         type="button"
                         onClick={() => setTask(run.conversation_id)}
-                        className="grid w-full grid-cols-[10rem_1fr_5rem] items-center gap-3 px-4 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/40"
+                        className="grid w-full items-center gap-1 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 sm:grid-cols-[10rem_1fr_5rem] sm:gap-3"
                       >
                         <span className="tabular-nums text-slate-600 dark:text-slate-300">{fmtDayTime(run.started_at)}</span>
                         {/* This line used to open with "● Produced a result" or
@@ -251,8 +251,8 @@ export function ScheduleDrawer({
                           {run.off_hours && <span className="text-xs text-slate-400">Outside working hours</span>}
                           {run.stalled && <span className="ml-2 text-xs text-slate-400">Stalled on an approval</span>}
                         </span>
-                        <span className="text-right tabular-nums text-slate-400" title="Estimated credits">
-                          {run.credits != null ? fmtCredits(run.credits) : ""}
+                        <span className="tabular-nums text-slate-600 dark:text-slate-300 sm:text-right" title="Estimated credits">
+                          <span className="sm:sr-only">Est. credits: </span>{run.credits != null ? fmtCredits(run.credits) : "—"}
                         </span>
                       </button>
                     </li>
@@ -270,35 +270,14 @@ export function ScheduleDrawer({
 
 export default function SchedulesPage() {
   const filters = useFilters();
-  const [rows, setRows] = useState<ScheduleRow[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [showRepeated, setShowRepeated] = useState(false);
+  const [showRepeated, setShowRepeated] = useReportState("repeated", false);
   const columns = useMemo(() => scheduleColumns(true), []);
 
-  useEffect(() => {
-    let alive = true;
-    setLoaded(false);
-    setError(false);
-    setRows([]);
-    (async () => {
-      try {
-        const q = new URLSearchParams(metricsQuery(filters).replace(/^\?/, ""));
-        if (showRepeated) q.set("include_repeated", "true");
-        const r = await api<ScheduleRow[]>(`/metrics/schedules?${q.toString()}`);
-        if (alive) setRows(r);
-      } catch {
-        if (alive) setError(true);
-      } finally {
-        if (alive) setLoaded(true);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters), showRepeated]);
+  const q = new URLSearchParams(metricsQuery(filters));
+  if (showRepeated) q.set("include_repeated", "true");
+  const { data, status } = useSpecialistReport<ScheduleRow[]>(`/metrics/schedules?${q}`, "schedules");
+  const rows = data ?? [];
 
   const scheduled = rows.filter((r) => r.kind === "scheduled");
   const runs = scheduled.reduce((n, r) => n + r.runs, 0);
@@ -324,14 +303,8 @@ export default function SchedulesPage() {
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="text-sm text-slate-600 dark:text-slate-300">
-          ○ Schedules could not be loaded. Change or reset the filters to try again.
-        </p>
-      )}
-      <EmptyState show={loaded && !error && rows.length === 0 && filters.activeCount === 0} />
-
-      {!error && <>
+      {status}
+      {scheduled.length > 0 && (
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard label="Schedules" info="Recurring Cowork tasks, recognised from runs with the same opening brief at a regular time. Cowork has no schedules API, so a schedule appears from its second run." value={scheduled.length} hint={`${scheduled.filter((r) => r.active).length} still running`} />
         <KpiCard label="Scheduled runs" info="Every run of the schedules shown." value={runs.toLocaleString()} />
@@ -348,6 +321,7 @@ export default function SchedulesPage() {
         />
       </div>
 
+      )}
       {rows.some((r) => r.credits != null) && (
         <SourceNote tone="preview" className="max-w-3xl">
           Credit figures come from Microsoft&rsquo;s Copilot cost management API, which is a preview
@@ -364,26 +338,25 @@ export default function SchedulesPage() {
               onChange={(e) => setShowRepeated(e.target.checked)}
               className="rounded border-slate-300 dark:border-slate-600"
             />
-            Also show briefs people repeat by hand
+            Also show briefs repeated by hand (table only)
           </label>
         </div>
-        <DataTable
+        {data && <DataTable
           rows={rows}
           columns={columns}
           getRowKey={(r) => r.schedule_id}
           initialSort={{ key: "runs", dir: "desc" }}
           filterable
           maxBodyHeight="max(240px, calc(100vh - 24rem))"
-          emptyMessage={loaded ? (filters.activeCount > 0 ? "No schedules match these filters. Change the dates or reset the filters." : "No recurring tasks recognised yet.") : "Loading…"}
+          emptyMessage={filters.activeCount > 0 ? "No schedules match. Widen the dates or reset the filters." : "No recurring tasks recognised yet. A single run is not enough to identify a schedule."}
           rowClassName={() => "cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/40"}
           onRowClick={(r) => setSelected(r.schedule_id)}
-        />
+        />}
         <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
           {RUNS_NOTE}
         </p>
       </div>
 
-      </>}
       {selected && <ScheduleDrawer scheduleId={selected} onClose={() => setSelected(null)} />}
     </div>
   );

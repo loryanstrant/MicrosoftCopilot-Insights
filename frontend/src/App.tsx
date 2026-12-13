@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
+import { landingPath } from "./lib/navSections";
 import { useAuth } from "./auth/AuthContext";
 import { FiltersProvider } from "./filters/FiltersContext";
 import { useSetupStatus } from "./hooks/useSetupStatus";
@@ -11,6 +12,7 @@ import ExecAdoptionPage from "./pages/ExecAdoptionPage";
 import ExecCostPage from "./pages/ExecCostPage";
 import LoginPage from "./pages/LoginPage";
 import OverviewPage from "./pages/OverviewPage";
+import OutcomesPage from "./pages/OutcomesPage";
 import PersonalPage from "./pages/PersonalPage";
 import RunHistoryPage from "./pages/RunHistoryPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -66,37 +68,27 @@ export default function App() {
   const admin = (element: JSX.Element) =>
     user.role === "admin" ? element : <Navigate to="/" replace />;
 
-  // People land on their own data. Administrators without a reporting group
-  // have none, so they land on the admin overview; anyone else with no
-  // personal view lands where `docs/consolidation.md` → Navigation puts them:
-  // the organisation on the Overview, an executive on the briefing. Organisation
-  // access implies executive access, so the organisation test comes first.
-  const landing = needsSetup ? (
-    <Navigate to="/settings" replace />
-  ) : user.has_personal_view ? (
-    <PersonalPage />
-  ) : user.can_view_org ? (
-    <OverviewPage />
-  ) : user.can_view_exec ? (
-    <BriefingPage />
-  ) : user.role === "admin" ? (
-    <Navigate to="/admin-overview" replace />
-  ) : (
-    <PersonalPage />
-  );
+  const audience = {
+    hasPersonal: user.has_personal_view,
+    canViewExec: user.can_view_exec,
+    canViewOrg: user.can_view_org,
+    isAdmin: user.role === "admin",
+  };
+  const landing = needsSetup ? "/settings" : landingPath(audience);
   const personal = (element: JSX.Element) =>
     user.has_personal_view ? element : <Navigate to="/" replace />;
 
   return (
     <FiltersProvider enabled={user.can_view_org}>
-      <Layout>
+      <Layout audience={audience}>
         <Routes>
-          <Route path="/" element={landing} />
+          <Route path="/" element={audience.isAdmin && !checked ? <p>Loading…</p> : <Navigate to={landing} replace />} />
           <Route path="/me" element={personal(<PersonalPage />)} />
           <Route path="/overview" element={exec(<OverviewPage />)} />
           <Route path="/briefing" element={exec(<BriefingPage />)} />
           <Route path="/adoption" element={exec(<ExecAdoptionPage />)} />
-        <Route path="/cost-summary" element={exec(<ExecCostPage />)} />
+          <Route path="/cost-summary" element={exec(<ExecCostPage />)} />
+          <Route path="/outcomes" element={exec(<OutcomesPage />)} />
           <Route path="/usage" element={org(<UsagePage />)} />
           <Route path="/where-used" element={org(<WhereUsedPage />)} />
           <Route path="/source-comparison" element={org(<SourceComparisonPage />)} />
@@ -128,7 +120,7 @@ export default function App() {
           <Route path="/help" element={admin(<SetupGuidePage />)} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/admin-overview" element={admin(<AdminOverviewPage />)} />
-        <Route path="/settings" element={admin(<SettingsPage />)} />
+          <Route path="/settings" element={admin(<SettingsPage />)} />
           <Route path="/backfill" element={admin(<BackfillPage />)} />
           <Route path="/run-history" element={admin(<RunHistoryPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />

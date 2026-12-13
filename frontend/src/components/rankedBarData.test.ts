@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rankedBarData } from "./rankedBarData.ts";
+import { comparisonRows, countShare, rankedBarData } from "./rankedBarData.ts";
+
+test("comparisons retain missing scores, zero and ties without changing source order", () => {
+  const input = [null, 0, 1.5, 1.5, 3].map((value, i) => ({ id: String(i), name: "Lever", value }));
+  const result = comparisonRows(input, 3);
+  assert.deepEqual(result.map((r) => r.id), ["4", "2", "3", "1", "0"]);
+  assert.deepEqual(result.map((r) => r.width), [100, 50, 50, 0, null]);
+  assert.deepEqual(input.map((r) => r.value), [null, 0, 1.5, 1.5, 3]);
+  assert.deepEqual(comparisonRows(input, 3, false).map((r) => r.id), input.map((r) => r.id));
+});
+
+test("comparison shares use the full denominator and preserve folded membership", () => {
+  const rows = comparisonRows([{ id: "a", name: "Other", value: 5, members: ["One", "Two"] }], 20);
+  assert.equal(rows[0].width, 25);
+  assert.deepEqual(rows[0].members, ["One", "Two"]);
+  assert.equal(countShare(5, 20), "5 (25%)");
+  assert.equal(countShare(1, 10000), "1 (<0.1%)");
+  assert.equal(countShare(0, 0), "0");
+});
 
 test("ranked bars use the requested measured count and keep same-name teams separate", () => {
   const groups = [

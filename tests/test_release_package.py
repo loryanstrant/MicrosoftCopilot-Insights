@@ -115,9 +115,9 @@ def image_bundle(tmp_path, monkeypatch, *, changed="docs/deploy.md"):
     bundle.mkdir()
     (stage / "images").mkdir(parents=True)
     images = {}
-    for target in ("api", "worker", "postgres", "caddy"):
+    for target in ("api", "worker", "postgres"):
         archive = bundle / f"{target}.tar"
-        ref = f"copilot-insights/{target}:0.1.1"
+        ref = f"copilot-insights/{target}:0.1.2"
         config = json.dumps({"fixture_target": target}).encode()
         config_id = "sha256:" + package.hashlib.sha256(config).hexdigest()
         with tarfile.open(archive, "w") as saved:
@@ -198,7 +198,7 @@ def test_reuse_images_refuses_unexpected_installer_tag(tmp_path, monkeypatch):
     import json
     import pytest
     bundle, stage, metadata, calls = image_bundle(tmp_path, monkeypatch)
-    metadata["images"]["api"]["ref"] = "unexpected/api:0.1.1"
+    metadata["images"]["api"]["ref"] = "unexpected/api:0.1.2"
     (bundle / "release-images.json").write_text(json.dumps(metadata))
     with pytest.raises(RuntimeError, match="Unexpected installer image"):
         package.reuse_images(bundle, stage)
@@ -305,7 +305,7 @@ def test_reuse_images_checks_config_and_manifest_identity_separately(tmp_path, m
 
 def test_reuse_images_allows_agent_guidance_only_difference(tmp_path, monkeypatch):
     bundle, stage, _, _ = image_bundle(tmp_path, monkeypatch, changed='.github/copilot-instructions.md')
-    assert set(package.reuse_images(bundle, stage)) == {'api', 'worker', 'caddy', 'postgres'}
+    assert set(package.reuse_images(bundle, stage)) == {'api', 'worker', 'postgres'}
 
 
 def test_reuse_images_copies_every_declared_build_record(tmp_path, monkeypatch):
@@ -551,7 +551,7 @@ def test_editions_preserve_unverified_metadata_and_first_read_guidance():
     from datetime import datetime, timezone
     for public in (False, True):
         args = Namespace(allow_dirty=False, public_preview=public, skip_crane=False)
-        metadata = package.release_metadata(version='0.1.1', commit='a' * 40,
+        metadata = package.release_metadata(version='0.1.2', commit='a' * 40,
                                             now=datetime.now(timezone.utc), args=args,
                                             crane={'binary_scan': 'not_run'},
                                             scan={'status': 'completed_not_reviewed'}, images={})
@@ -580,7 +580,7 @@ def test_builder_writes_correct_edition_into_actual_zip(tmp_path, monkeypatch):
     import shutil
     root = tmp_path / 'repo'
     (root / 'shared').mkdir(parents=True)
-    (root / 'shared/version.py').write_text('APP_VERSION = "0.1.1"\n')
+    (root / 'shared/version.py').write_text('APP_VERSION = "0.1.2"\n')
     monkeypatch.setattr(package, 'ROOT', root)
     def export(stage, allow_dirty, *, public_preview=False, navgen_tool=None):
         source = stage / 'source'
@@ -623,9 +623,9 @@ def test_builder_writes_correct_edition_into_actual_zip(tmp_path, monkeypatch):
         out = root / ('public' if public else 'private')
         monkeypatch.setattr(sys, 'argv', ['build_package.py', '--output-dir', str(out)] + (['--public-preview', '--navgen-tool', str(tool)] if public else []))
         package.main()
-        with ZipFile(out / 'CopilotInsights-0.1.1.zip') as archive:
-            manifest = json.loads(archive.read('CopilotInsights-0.1.1/release.json'))
-            readme = archive.read('CopilotInsights-0.1.1/README-FIRST.txt').decode()
+        with ZipFile(out / 'CopilotInsights-0.1.2.zip') as archive:
+            manifest = json.loads(archive.read('CopilotInsights-0.1.2/release.json'))
+            readme = archive.read('CopilotInsights-0.1.2/README-FIRST.txt').decode()
             assert manifest['edition'] == ('public_preview_candidate' if public else 'private_preparation')
             assert readme == package.first_read_guidance(public)
             assert manifest['installation_validation']['linux_docker'] == 'not_run'
@@ -635,10 +635,12 @@ def test_builder_writes_correct_edition_into_actual_zip(tmp_path, monkeypatch):
                 assert manifest['source_distribution']['excluded_paths'] == ['docs/video/', 'docs/private.md']
                 for target in ('api', 'worker'):
                     assert manifest['images'][target]['public_source_tree_sha256'] == 'b' * 64
+            assert set(manifest['images']) == {'api', 'worker', 'postgres'}
+            assert not any('caddy' in name.lower() for name in archive.namelist())
             assert archive.testzip() is None
-        assert (out / 'CopilotInsights-0.1.1.zip.sha256').is_file()
+        assert (out / 'CopilotInsights-0.1.2.zip.sha256').is_file()
         assert subprocess.run(['sha256sum', '--strict', '-c', 'SHA256SUMS.txt'],
-                              cwd=out / 'CopilotInsights-0.1.1', capture_output=True).returncode == 0
+                              cwd=out / 'CopilotInsights-0.1.2', capture_output=True).returncode == 0
 
 
 def test_working_source_export_preserves_operator_links_and_excludes_media(tmp_path):
@@ -787,3 +789,14 @@ def test_real_public_exports_are_destination_independent(tmp_path, monkeypatch):
         metadata['images'][target]['public_source_tree_sha256'] = tree_hash
     (bundle / 'release-images.json').write_text(json.dumps(metadata))
     assert package.reuse_images(bundle, stage, public_source_sha256=tree_hash)['api']['public_source_tree_sha256'] == tree_hash
+
+
+def test_image_reuse_refuses_legacy_proxy_bundle_before_load(tmp_path, monkeypatch):
+    import json
+    import pytest
+    bundle, stage, metadata, calls = image_bundle(tmp_path, monkeypatch)
+    metadata['images']['caddy'] = dict(metadata['images']['postgres'])
+    (bundle / 'release-images.json').write_text(json.dumps(metadata))
+    with pytest.raises(RuntimeError, match='exactly api, worker and postgres'):
+        package.reuse_images(bundle, stage)
+    assert not any(args[:2] == ('docker', 'load') for args in calls)

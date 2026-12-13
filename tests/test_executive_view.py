@@ -55,6 +55,7 @@ EXEC_PATHS = (
     "/metrics/exec/summary",
     "/metrics/exec/daily",
     "/metrics/exec/adoption",
+    "/metrics/exec/adoption/cohorts",
     "/metrics/exec/costs",
     "/metrics/exec/usage",
 )
@@ -202,6 +203,42 @@ async def test_the_executive_overview_counts_every_copilot_app(client):
 
 def _depts(body: dict) -> set[str]:
     return {d["department"] for d in body["departments"]}
+
+
+async def test_rolling_adoption_cohorts(client):
+    await _world()
+    async with SessionLocal() as s:
+        # Window starts on Thursday 1 October. The first two starts and
+        # existing 5 October task all belong to the same block.
+        for i, day in enumerate((1, 7, 8, 28, 29)):
+            s.add(Conversation(conversation_id=f"other-{i}", user_id="fin-0",
+                               conversation_date=date(2026, 10, day), is_cowork=False))
+        s.add(Conversation(conversation_id="left", user_id="former",
+                           conversation_date=date(2026, 10, 27), is_cowork=True))
+        s.add(Conversation(conversation_id="test", user_id="fin-1",
+                           conversation_date=date(2026, 10, 25), is_cowork=True))
+        s.add(ConversationInsight(conversation_id="test", excluded=True))
+        for i in range(3):
+            s.add(LicensedUser(user_id=f"missing-{i}"))
+        await s.commit()
+
+    path = "/metrics/exec/adoption/cohorts"
+    h = _as("exec-oid")
+    url = path + "?date_to=2026-10-28&department=Legal&user=fin-1&app=Word"
+    body = (await client.get(url, headers=h)).json()
+    assert body["date_from"] == "2026-10-01"
+    assert body["total"] == {"assigned": 11, "active": 8, "regular": 1}
+    assert _depts(body) == {"Finance", "Smaller departments"}
+    assert sum(d["assigned"] for d in body["departments"]) == 11
+    assert (await client.get(url + "&scope=cowork", headers=h)).json()["total"]["regular"] == 0
+    assert (await client.get(url + "&kind=scheduled", headers=h)).json()["total"]["active"] == 0
+    assert (await client.get(url + "&date_from=2026-10-02", headers=h)).json()["reason"] == "short_range"
+    assert (await client.get(path, headers=h)).json()["date_to"] == "2026-10-29"
+    assert (await client.get(path + "?scope=invalid", headers=h)).status_code == 422
+    await client.put("/admin/config", headers=_as("adm-oid"), json={"min_group_size": 12})
+    withheld = (await client.get(url, headers=h)).json()
+    assert withheld["total"] is None and withheld["departments"] == []
+    assert (await client.get(path, headers=h)).json()["date_to"] is None
 
 
 @pytest.mark.asyncio

@@ -13,7 +13,7 @@
 // phrase describes anything this product still does. Amounts recorded that way
 // are kept as they stand and labelled historical; only the claim made about
 // where they came from is corrected.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import InfoTip from "../components/InfoTip";
 import {
   Bar,
@@ -26,7 +26,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
+import { ReportLink } from "../filters/ReportNavigation";
 import type { CostReport, LimbKind } from "../api/types";
 import ChartCard from "../components/ChartCard";
 import ChartTooltip from "../components/ChartTooltip";
@@ -38,7 +39,7 @@ import RestrictedText from "../components/RestrictedText";
 import SourceNote from "../components/SourceNote";
 import { CHART_COLORS, seriesFill } from "../components/chartTheme";
 import { ScheduleDrawer } from "./SchedulesPage";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters } from "../filters/FiltersContext";
 import {
   creditUnitWord as unitWord,
   fmtCredits,
@@ -102,30 +103,11 @@ function moneyColumn<T>(get: (r: T) => number | null, currency: string | null): 
 
 export default function CostPage() {
   const filters = useFilters();
-  const [report, setReport] = useState<CostReport | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const { data: r, status } = useSpecialistReport<CostReport>(
+    `/metrics/costs${metricsQuery(filters)}`, "cost data",
+  );
   const [schedule, setSchedule] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const r = await api<CostReport>(`/metrics/costs${metricsQuery(filters)}`);
-        if (!active) return;
-        setReport(r);
-      } catch {
-        /* the empty state covers it */
-      } finally {
-        if (active) setLoaded(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
-
-  const r = report;
   const price = r?.price;
   const cur = price?.currency ?? r?.azure.currency ?? null;
   const hasAzure = (r?.azure.daily.length ?? 0) > 0;
@@ -135,7 +117,7 @@ export default function CostPage() {
       key: "name",
       header: "Person",
       accessor: (x) => x.name,
-      render: (x) => <span className="whitespace-nowrap font-medium text-slate-800 dark:text-slate-100">{x.name}</span>,
+      render: (x) => <ReportLink to="/conversations" patch={{ users: [x.user_id], apps: ["Cowork"] }}>{x.name}</ReportLink>,
     },
     { key: "department", header: "Department", accessor: (x) => x.department ?? "" },
     { key: "credits", header: "Credits", type: "number", align: "right", accessor: (x) => x.credits, render: (x) => num(x.credits), filterable: false },
@@ -279,11 +261,12 @@ export default function CostPage() {
       </div>
 
       <FilterBar appScope="cowork" />
+      {status}
 
       {/* Nothing collected is not the same as nothing spent, so the page says
           which one it is. Credits are read from Microsoft now, so the way out
           of this state is a connection and a collection — never an upload. */}
-      {loaded && !r?.credits_source.collected && !hasAzure && (
+      {r && !r.credits_source.collected && !hasAzure && !r.tasks && (
         <div className="card p-10 text-center">
           <h2 className="mb-2 text-lg font-semibold text-slate-800 dark:text-slate-100">No cost data yet</h2>
           <p className="mx-auto max-w-xl text-sm text-slate-500 dark:text-slate-400">
@@ -297,18 +280,22 @@ export default function CostPage() {
 
       {/* Credits collected from Microsoft, or Azure spend collected, opens
           this gate; each section below keeps its own guard too. */}
-      {r && (r.credits_source.collected || hasAzure) && (
+      {r && (r.credits_source.collected || hasAzure || r.tasks > 0) && (
         <>
+          <div className="card space-y-1 p-4 text-sm">
+            <p>Filters narrow Cowork task estimates. Azure spend, funding and balances cover the whole organisation on their own dates.</p>
+            {!r.tasks && <p>No costed tasks in this selection. Missing estimates do not mean zero spend.</p>}
+          </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
-              label="Credits used" info="Copilot Credits for Cowork, read from Microsoft's own billing. Microsoft bills credits per person per day, so every per-task figure under this total is an estimate. Money uses the price per credit shown below."
-              value={fmtCredits(r.credits)}
-              hint={r.cost != null ? `≈ ${fmtMoney(r.cost, cur)}${price?.source === "list" ? " at list price" : ""}` : undefined}
+              label="Estimated credits" info="Credits attributed to costed Cowork tasks in this selection. Microsoft bills credits per person per day, not per task. Money uses the price per credit shown below."
+              value={r.tasks ? fmtCredits(r.credits) : "—"}
+              hint={r.tasks && r.cost != null ? `≈ ${fmtMoney(r.cost, cur)}${price?.source === "list" ? " at list price" : ""}` : undefined}
             />
             <KpiCard
               label="Credits per task" info="Credits divided by costed tasks. Every per-task figure is an estimate: a person's credits for a day, shared equally between the tasks they started that day. The line under this row says how many figures are current estimates and how many are older ones kept as recorded."
               value={fmtCredits(r.credits_per_task)}
-              hint={`Across ${r.tasks.toLocaleString()} tasks · ${fmtCredits(r.credits_per_person)} per person`}
+              hint={r.tasks ? `Across ${r.tasks.toLocaleString()} costed tasks · ${fmtCredits(r.credits_per_person)} per person` : "No costed tasks"}
             />
             <KpiCard
               label="Spent on runs that found nothing"
@@ -354,7 +341,7 @@ export default function CostPage() {
             <div className="card space-y-6 p-6">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  How this month was funded
+                  How the reported month was funded
                   <InfoTip>
                     Microsoft&rsquo;s funding report for the month, kept as four separate figures. They are
                     never added together: overage is owed on top of what was prepaid, and use nobody was
@@ -369,7 +356,7 @@ export default function CostPage() {
                   {r.credits_source.funding.map((f) => (
                     <li
                       key={f.funding_class}
-                      className="flex items-start justify-between gap-6 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+                      className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
                     >
                       <div>
                         <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{f.label}</div>
@@ -443,7 +430,7 @@ export default function CostPage() {
           )}
 
           {monthly.length > 0 && (
-            <ChartCard title="By month" info="Bars: estimated credits for the selection per month. Line: Copilot spend billed through Azure." subtitle="Estimated credits for the selection, and Copilot spend in Azure">
+            <ChartCard title="By month" info="Bars: estimated credits for the selection per month. Line: Copilot spend billed through Azure." subtitle={[r.tasks > 0 && "Estimated credits for the selection", hasAzure && "Organisation-wide Azure spend"].filter(Boolean).join(" · ")}>
               <ResponsiveContainer width="100%" height={260}>
                 <ComposedChart data={monthly} margin={{ left: 0, right: 8, top: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -451,8 +438,8 @@ export default function CostPage() {
                   <YAxis yAxisId="credits" stroke="#94a3b8" fontSize={11} />
                   <YAxis yAxisId="money" orientation="right" stroke="#94a3b8" fontSize={11} />
                   <Tooltip content={<ChartTooltip lines={["azure_copilot"]} />} />
-                  <Legend content={<ChartLegend items={[{name:"Credits",fill:seriesFill(0,hasAzure?2:1)},...(hasAzure?[{name:`Azure Copilot spend (${r.azure.currency ?? ""})`,fill:CHART_COLORS[7],line:true,dashed:true}]:[])]} />} />
-                  <Bar yAxisId="credits" dataKey="credits" name="Credits" fill={seriesFill(0, hasAzure ? 2 : 1)} radius={[4, 4, 0, 0]} />
+                  <Legend content={<ChartLegend items={[...(r.tasks ? [{name:"Credits",fill:seriesFill(0,hasAzure?2:1)}] : []),...(hasAzure?[{name:`Azure Copilot spend (${r.azure.currency ?? ""})`,fill:CHART_COLORS[7],line:true,dashed:true}]:[])]} />} />
+                  {r.tasks > 0 && <Bar yAxisId="credits" dataKey="credits" name="Credits" fill={seriesFill(0, hasAzure ? 2 : 1)} radius={[4, 4, 0, 0]} />}
                   {hasAzure && (
                     <Line yAxisId="money" dataKey="azure_copilot" name={`Azure Copilot spend (${r.azure.currency ?? ""})`} stroke={CHART_COLORS[7]} style={{ filter: "drop-shadow(0 0 1px white)" }} strokeWidth={2} strokeDasharray="5 3" dot />
                   )}
@@ -466,7 +453,8 @@ export default function CostPage() {
               <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">People<InfoTip>Estimated credits per person for the tasks in this selection, and the share spent on scheduled runs.</InfoTip></h3>
                 <p className="text-xs text-slate-400 dark:text-slate-500">
-                  Credits for the tasks in this selection; &ldquo;On schedules&rdquo; is the share spent on scheduled runs.
+                  Select a person for their Cowork conversations, including tasks without cost estimates.
+                  &ldquo;On schedules&rdquo; is the share spent on scheduled runs.
                   &ldquo;Credits left&rdquo; is an estimate for the whole month rather than this selection, and names the
                   limit that runs out first: a personal limit, a spending policy, or the tenant&rsquo;s credit pool.
                 </p>

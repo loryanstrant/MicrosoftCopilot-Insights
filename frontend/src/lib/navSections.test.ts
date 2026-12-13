@@ -10,6 +10,7 @@ import {
   NAV_OPEN_KEY,
   landingPath,
   navSections,
+  searchReports,
   readOpenSections,
   sectionForPath,
   type NavSection,
@@ -26,34 +27,26 @@ function pages(sections: NavSection[]): string[] {
   return sections.flatMap((s) => s.items.map((i) => i.to));
 }
 
-test("an admin with every role gets nine sections, not thirty-six rows", () => {
+test("primary organisation links are in decision order; briefing is secondary", () => {
   const sections = navSections(EVERYTHING);
-  assert.deepEqual(
-    sections.map((s) => s.label),
-    [
-      "You",
-      "At a glance",
-      "Adoption",
-      "Quality",
-      "What it’s used for",
-      "Cowork",
-      "Cost & value",
-      "Administration",
-      "Help",
-    ],
-  );
+  assert.deepEqual(sections[0].items, [
+    { to: "/overview", label: "Overview" },
+    { to: "/adoption", label: "Adoption & engagement" },
+    { to: "/prompt-quality", label: "Effectiveness" },
+    { to: "/cost-summary", label: "Value & ROI" },
+    { to: "/outcomes", label: "Outcomes & targets" },
+  ]);
+  assert.equal(sectionForPath(sections, "/briefing"), "reports");
   // One Usage entry, with Coaching pairs still separate.
-  assert.equal(pages(sections).length, 30);
+  assert.equal(pages(sections).length, 31);
 });
 
-test("Frustrated prompts is a Quality page, next to Prompt quality", () => {
+test("search includes secondary reports and original titles but respects roles", () => {
   const sections = navSections(EVERYTHING);
-  const quality = sections.find((s) => s.id === "quality");
-  assert.ok(quality, "no Quality section");
-  assert.deepEqual(
-    quality.items.map((i) => i.to),
-    ["/prompt-quality", "/frustrated-prompts", "/people-coaching", "/conversations"],
-  );
+  assert.equal(searchReports(sections, " Frustrated ")[0].to, "/frustrated-prompts");
+  assert.equal(searchReports(sections, "PROMPT quality")[0].label, "Effectiveness");
+  assert.equal(searchReports(sections, "run history")[0].to, "/run-history");
+  assert.deepEqual(searchReports(sections, "").map(i => i.to), pages(sections));
   // Organisation access only: an executive must not be offered a page that
   // names people (docs/specs/frustrated-prompts.md).
   const execOnly = navSections({
@@ -63,6 +56,9 @@ test("Frustrated prompts is a Quality page, next to Prompt quality", () => {
     isAdmin: false,
   });
   assert.ok(!pages(execOnly).includes("/frustrated-prompts"));
+  for (const query of ["Effectiveness", "prompt quality", "settings", "people", "data freshness"]) {
+    assert.deepEqual(searchReports(execOnly, query), []);
+  }
 });
 
 test("the router gates Frustrated prompts on organisation access", () => {
@@ -80,13 +76,11 @@ test("every section has at least one page to show", () => {
   }
 });
 
-test("the two one-page sections are the ones the sidebar shows without a heading", () => {
-  // The sidebar drops the heading when a section holds a single page, so which
-  // sections those are is part of the contract rather than an accident.
+test("standalone links are directly accessible", () => {
   const single = navSections(EVERYTHING).filter((s) => s.items.length === 1);
   assert.deepEqual(
     single.map((s) => s.items[0].label),
-    ["Your coaching", "About"],
+    ["Licences", "Your coaching", "Data freshness", "Setup guide", "About"],
   );
 });
 
@@ -119,12 +113,12 @@ test("someone with only a personal view sees only their own two sections", () =>
   });
   assert.deepEqual(
     sections.map((s) => s.label),
-    ["You", "Help"],
+    ["Personal", "Help"],
   );
   assert.deepEqual(pages(sections), ["/me", "/about"]);
 });
 
-test("an executive gets At a glance but not the pages that name people", () => {
+test("an executive gets only unnamed reports and About", () => {
   const sections = navSections({
     hasPersonal: false,
     canViewExec: true,
@@ -132,8 +126,8 @@ test("an executive gets At a glance but not the pages that name people", () => {
     isAdmin: false,
   });
   assert.deepEqual(
-    sections.map((s) => s.label),
-    ["At a glance", "Help"],
+    pages(sections),
+    ["/overview", "/adoption", "/cost-summary", "/outcomes", "/briefing", "/about"],
   );
   assert.ok(!pages(sections).includes("/people-coaching"));
   assert.ok(!pages(sections).includes("/settings"));
@@ -152,24 +146,21 @@ test("the section holding the page on screen can be found", () => {
   assert.equal(sectionForPath(sections, "/me"), "you");
   // A page reached from inside another page still counts as being in its
   // section, so the menu opens where you are.
-  assert.equal(sectionForPath(sections, "/conversations/4821"), "quality");
+  assert.equal(sectionForPath(sections, "/conversations/4821"), "reports");
   // And an address that is in no section leaves the menu as the reader left it.
   assert.equal(sectionForPath(sections, "/login"), null);
   // Not a prefix match on the bare string: /used-by-nobody is not /use-cases.
   assert.equal(sectionForPath(sections, "/use-cases-old"), null);
 });
 
-test("the page behind “/” is known, so the first load opens a section", () => {
-  // "/" renders the landing page in place rather than redirecting, so the
-  // address says nothing. Every reader gets this load, and a menu that opened
-  // nothing on it would be the fold doing its worst work on its first showing.
+test("root lands on a permitted destination, preferring personal then Overview", () => {
   const landings: [Parameters<typeof landingPath>[0], string, string][] = [
     [EVERYTHING, "/me", "you"],
-    [{ ...EVERYTHING, hasPersonal: false }, "/overview", "at-a-glance"],
+    [{ ...EVERYTHING, hasPersonal: false }, "/overview", "organisation"],
     [
       { hasPersonal: false, canViewExec: true, canViewOrg: false, isAdmin: false },
-      "/briefing",
-      "at-a-glance",
+      "/overview",
+      "organisation",
     ],
     [
       { hasPersonal: false, canViewExec: false, canViewOrg: false, isAdmin: true },
@@ -183,22 +174,12 @@ test("the page behind “/” is known, so the first load opens a section", () =
   }
 });
 
-test("the landing rule still matches the one the router uses", () => {
-  // Two copies of a rule that must agree: this is the tripwire for the day the
-  // router's order changes and this file is not changed with it.
+test("root waits for admin setup before redirecting; every page is discoverable", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  const landing = app.slice(app.indexOf("const landing ="), app.indexOf("const personal ="));
-  assert.ok(landing.length > 0, "could not find the router's landing rule");
-  const order = [
-    "has_personal_view",
-    "can_view_org",
-    "can_view_exec",
-    "/admin-overview",
-  ].map((needle) => landing.indexOf(needle));
-  assert.ok(
-    order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])),
-    "App.tsx decides the landing page in a different order to landingPath()",
-  );
+  assert.match(app, /needsSetup \? "\/settings" : landingPath\(audience\)/);
+  assert.match(app, /audience.isAdmin && !checked.*Navigate to=\{landing\}/);
+  const paths = [...app.matchAll(/<Route path="([^"]+)" element=\{.*?<\w+Page \/>/g)].map(m => m[1]);
+  assert.deepEqual(pages(navSections(EVERYTHING)).sort(), paths.sort());
 });
 
 test("a section hidden from this reader never captures the address", () => {
@@ -266,8 +247,7 @@ test("open and shut are shown as a shape and words, never as colour", () => {
 test("the section you are in is opened for you", () => {
   assert.match(LAYOUT, /sectionForPath\(/);
   assert.match(LAYOUT, /\[activeSection\]/);
-  // Including on "/" , which shows a page without saying which one.
-  assert.match(LAYOUT, /pathname === "\/" \? landingPath\(audience\) : pathname/);
+  assert.match(LAYOUT, /sectionForPath\(sections, pathname\)/);
 });
 
 test("a section you folded away while standing in it survives a reload", () => {

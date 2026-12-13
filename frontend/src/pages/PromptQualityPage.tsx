@@ -39,7 +39,10 @@ import DataTable, { type Column } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import { CHART_COLORS } from "../components/chartTheme";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters } from "../filters/FiltersContext";
+import { ReportLink } from "../filters/ReportNavigation";
+import CoachingOpportunities from "../components/CoachingOpportunities";
+import { previousDates } from "../lib/coachingOpportunities";
 import {
   frameworkVersions,
   FUNCTION_LABEL,
@@ -94,17 +97,13 @@ const PEOPLE_COLUMNS: Column<PersonRow>[] = [
     key: "name",
     header: "Person",
     accessor: (r) => r.name,
-    // A link rather than a row that happens to be clickable: it is the one
-    // thing on this table a reader wants to follow, it reaches it with the
-    // keyboard, and the browser shows where it goes before they commit to
-    // leaving the page they are reading.
     render: (r) => (
-      <Link
-        to={`/people-coaching?person=${encodeURIComponent(r.user_id)}`}
+      <ReportLink
+        to="/people-coaching" person={r.user_id}
         className="whitespace-nowrap font-medium text-brand-600 hover:underline dark:text-brand-400"
       >
         {r.name}
-      </Link>
+      </ReportLink>
     ),
   },
   { key: "department", header: "Department", accessor: (r) => r.department ?? "" },
@@ -188,7 +187,43 @@ function coverageSentences(c: AnalysisReport["coverage"]): string[] {
 
 export default function PromptQualityPage() {
   const filters = useFilters();
+  const query = metricsQuery(filters);
+  const dates = previousDates(filters.dateFrom, filters.dateTo);
+  const previousQuery = dates && metricsQuery({ ...filters, ...dates });
+  const cowork = filters.apps.length === 1 && filters.apps[0] === "Cowork";
+  const scope = !filters.apps.length ? "All Copilot apps" : cowork ? "Cowork only" : filters.apps.join(", ");
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold">Effectiveness</h1>
+        <p className="mt-2 text-slate-600 dark:text-slate-300">
+          Clearer instructions are a coaching signal. They don’t tell us whether the work was completed.
+        </p>
+      </div>
+      <FilterBar appScope="mixed" />
+      <div className="flex flex-wrap items-center gap-x-6 border-b border-slate-200 dark:border-slate-700">
+        {["All Copilot apps", "Cowork only"].map(name => (
+          <button key={name} type="button" aria-pressed={scope === name}
+            onClick={() => filters.set({ apps: name === "Cowork only" ? ["Cowork"] : [] })}
+            className="border-b-[3px] border-transparent py-3 pr-3 font-semibold text-slate-600 aria-pressed:border-brand-600 aria-pressed:text-brand-700 dark:text-slate-300 dark:aria-pressed:border-brand-400 dark:aria-pressed:text-brand-300">
+            {name}
+          </button>
+        ))}
+        {!cowork && filters.apps.length > 0 && <span className="text-sm">Selected apps: {scope}</span>}
+        <span className="ml-auto py-2 text-sm text-slate-600 dark:text-slate-300">
+          {dates ? `Previous period: ${fmtDate(dates.dateFrom)} – ${fmtDate(dates.dateTo)}` : "Set both dates to compare periods"}
+        </span>
+      </div>
+      <AnalysisResults key={query} query={query} previousQuery={previousQuery} scope={scope} />
+    </div>
+  );
+}
+
+function AnalysisResults({ query, previousQuery, scope }: {
+  query: string; previousQuery: string | null; scope: string;
+}) {
   const [report, setReport] = useState<AnalysisReport | null>(null);
+  const [previous, setPrevious] = useState<AnalysisReport | null>(null);
   const [loaded, setLoaded] = useState(false);
   const typeCols = useMemo(() => tallyColumns("Type of task", TASK_TYPE_LABEL), []);
   const fnCols = useMemo(() => tallyColumns("Business function", FUNCTION_LABEL), []);
@@ -197,10 +232,14 @@ export default function PromptQualityPage() {
     let active = true;
     (async () => {
       try {
-        const r = await api<AnalysisReport>(`/metrics/analysis${metricsQuery(filters)}`);
+        const r = await api<AnalysisReport>(`/metrics/analysis${query}`);
         if (active) setReport(r);
+        if (active && previousQuery && r.scored && r.framework_versions.length === 1) {
+          const prior = await api<AnalysisReport>(`/metrics/analysis${previousQuery}`);
+          if (active) setPrevious(prior);
+        }
       } catch {
-        /* the empty state covers it */
+        // A failed comparison must not hide the current selection.
       } finally {
         if (active) setLoaded(true);
       }
@@ -208,8 +247,7 @@ export default function PromptQualityPage() {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
+  }, [query, previousQuery]);
 
   const hasData = (report?.analysed ?? 0) > 0;
   const weekly = (report?.weekly ?? []).map((w) => ({ ...w, label: fmtDate(w.week) }));
@@ -219,30 +257,16 @@ export default function PromptQualityPage() {
   // than inventing one.
   const framework = frameworkVersions(report);
 
+  if (!report) return loaded
+    ? <p role="alert">Couldn’t load the analysis. Refresh the page to try again.</p>
+    : <p role="status">Loading analysis…</p>;
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">Prompt quality</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          How clearly people ask Copilot for things, and what kinds of work they ask for.
-        </p>
-      </div>
-
-      {/* Mixed, not every-app: the brief scores, the levers and the
-          classifications count a prompt from any Copilot app and narrow when
-          the reader picks one, while the last three levers are only ever asked
-          of a brief handed to Cowork, so part of this page is a Cowork figure
-          whatever is picked. The bar says so in its own words rather than
-          leaving the reader to notice. */}
-      <FilterBar appScope="mixed" />
-
-      {loaded && !hasData && (
+    <div className="space-y-5">
+      {hasData ? <CoachingOpportunities report={report} previous={previous} scope={scope} /> : (
         <div className="card p-10 text-center">
-          <h2 className="mb-2 text-lg font-semibold text-slate-800 dark:text-slate-100">Nothing analysed yet</h2>
+          <h2 className="mb-2 text-lg font-semibold text-slate-800 dark:text-slate-100">Nothing analysed in this selection</h2>
           <p className="mx-auto max-w-lg text-sm text-slate-500 dark:text-slate-400">
-            Add your Azure OpenAI details in Settings. Each collection then sends new and changed
-            conversations for a brief score and a classification — or use{" "}
-            <strong>Run analysis</strong> in Settings to start now.
+            Try changing the filters. If analysis has not started, an administrator can configure Azure OpenAI and use <strong>Run analysis</strong> in Settings.
           </p>
         </div>
       )}
@@ -255,10 +279,10 @@ export default function PromptQualityPage() {
           scale (``docs/specs/phase-7-every-app.md`` → Prompt quality). The
           amber card underneath is a different claim: this one says what the
           score means, that one says how much of the work has one yet. */}
-      <div className="card p-5">
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+      <details className="card p-5">
+        <summary className="cursor-pointer font-semibold">
           What the Brief score means
-        </h2>
+        </summary>
         <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
           A prompt somebody typed into a chat app is judged on four things: the goal, the context,
           the sources to use and what a good answer looks like. A task handed to Cowork is judged on
@@ -287,10 +311,10 @@ export default function PromptQualityPage() {
             How the score is worked out →
           </Link>
         </p>
-      </div>
+      </details>
 
-      {report && hasData && report.coverage && !report.coverage.complete && (
-        <div className="card border-l-4 border-l-amber-500 p-5">
+      {!report.coverage.complete && (
+        <div id="analysis-coverage" className="card border-l-4 border-l-amber-500 p-5">
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
             ◐ What these scores cover
           </h2>
@@ -309,19 +333,15 @@ export default function PromptQualityPage() {
               <li key={s}>{s}</li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-            Adoption figures elsewhere in the report are unaffected — collection
-            counts every conversation either way. What gets scored is set under{" "}
-            <Link to="/settings" className="underline">
-              Settings → What gets analysed
-            </Link>
-            .
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+            Adoption figures are unaffected. Administrators control scoring under Settings → What gets analysed.
           </p>
         </div>
       )}
 
-      {report && hasData && (
-        <>
+      {hasData && (
+        <details className="space-y-6">
+          <summary className="card cursor-pointer p-5 font-semibold">Detailed reports · Brief scores, trends, people and departments</summary>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               label="Average brief"
@@ -377,14 +397,13 @@ export default function PromptQualityPage() {
                 <>
                   Average score for each part of a good brief, across the briefs that could have had it. A quick
                   question needs no guardrails, so it isn&rsquo;t marked down for leaving them out, and the last
-                  three are only ever asked of a task handed to Cowork. The lowest lever is where coaching helps
-                  most.{framework && ` Framework ${framework.phrase}${framework.mixed ? ", so these averages mix more than one scale" : ""}.`}{" "}
+                  three are only ever asked of a task handed to Cowork.{framework && ` Framework ${framework.phrase}${framework.mixed ? ", so these averages mix more than one scale" : ""}.`}{" "}
                   <Link to="/about#methodology" className="text-brand-600 hover:underline dark:text-brand-400">
                     Where the seven levers come from →
                   </Link>
                 </>
               }
-              subtitle="Average across the briefs each one could apply to — the lowest is where coaching pays off most"
+              subtitle="Average across the briefs each one could apply to"
             >
               <div className="space-y-2.5">
                 {report.levers.map((lv) => (
@@ -498,7 +517,7 @@ export default function PromptQualityPage() {
             </div>
             <DataTable rows={report.departments} columns={DEPT_COLUMNS} getRowKey={(r) => r.department} initialSort={{ key: "scored", dir: "desc" }} />
           </div>
-        </>
+        </details>
       )}
     </div>
   );

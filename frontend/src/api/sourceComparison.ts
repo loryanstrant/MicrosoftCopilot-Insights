@@ -39,6 +39,7 @@ export interface SourceComparisonReport {
   summary: SourceCounts;
   apps: SourceAppRow[];
   app_options: string[];
+  event_hosts?: { app: string; events: number }[];
   /** Valid audit-only prompts not yet confirmed for Usage/Where it's used. */
   report_eligibility_gap: number | null;
   coverage: { history: SourceReadCoverage; audit: SourceReadCoverage };

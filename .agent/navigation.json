@@ -5,15 +5,15 @@
     "description": "Self-hosted reporting for **Microsoft Copilot**, including Copilot Cowork. It shows who is using",
     "default_branch": "main",
     "languages": {
-      "Python": 263,
-      "TypeScript": 138,
+      "Python": 274,
+      "TypeScript": 159,
       "JavaScript": 3,
       "PowerShell": 2,
       "Shell": 1
     },
     "topics": [],
     "licence": "MIT License",
-    "file_count": 583
+    "file_count": 621
   },
   "start_here": {
     "readme": "README.md",
@@ -54,19 +54,29 @@
     {
       "path": "CHANGELOG.md",
       "title": "Changelog",
-      "lines": 26,
+      "lines": 53,
       "headings": [
+        {
+          "level": 2,
+          "text": "0.1.2 - Proxy-free public-preview candidate",
+          "anchor": "012---proxy-free-public-preview-candidate"
+        },
         {
           "level": 2,
           "text": "0.1.1 - First public-preview candidate",
           "anchor": "011---first-public-preview-candidate"
+        },
+        {
+          "level": 2,
+          "text": "Implementer-managed reverse proxy",
+          "anchor": "implementer-managed-reverse-proxy"
         }
       ]
     },
     {
       "path": "DECISIONS.md",
       "title": "Architecture and product boundaries",
-      "lines": 54,
+      "lines": 76,
       "headings": [
         {
           "level": 2,
@@ -90,15 +100,30 @@
         },
         {
           "level": 2,
+          "text": "Implementer-managed HTTPS",
+          "anchor": "implementer-managed-https"
+        },
+        {
+          "level": 2,
+          "text": "Container image delivery",
+          "anchor": "container-image-delivery"
+        },
+        {
+          "level": 2,
           "text": "Qualified evidence",
           "anchor": "qualified-evidence"
+        },
+        {
+          "level": 2,
+          "text": "Implementer-managed reverse proxy",
+          "anchor": "implementer-managed-reverse-proxy"
         }
       ]
     },
     {
       "path": "README.md",
       "title": "Microsoft Copilot Insights",
-      "lines": 421,
+      "lines": 473,
       "headings": [
         {
           "level": 2,
@@ -132,13 +157,18 @@
         },
         {
           "level": 3,
-          "text": "Adoption",
-          "anchor": "adoption"
+          "text": "Adoption & engagement",
+          "anchor": "adoption--engagement"
         },
         {
           "level": 3,
-          "text": "Cost summary",
-          "anchor": "cost-summary"
+          "text": "Value & ROI",
+          "anchor": "value--roi"
+        },
+        {
+          "level": 3,
+          "text": "Outcomes & targets",
+          "anchor": "outcomes--targets"
         },
         {
           "level": 3,
@@ -149,6 +179,11 @@
           "level": 3,
           "text": "Where it's used",
           "anchor": "where-its-used"
+        },
+        {
+          "level": 3,
+          "text": "Source comparison",
+          "anchor": "source-comparison"
         },
         {
           "level": 3,
@@ -167,8 +202,13 @@
         },
         {
           "level": 3,
-          "text": "Prompt quality",
-          "anchor": "prompt-quality"
+          "text": "Coaching pairs",
+          "anchor": "coaching-pairs"
+        },
+        {
+          "level": 3,
+          "text": "Effectiveness",
+          "anchor": "effectiveness"
         },
         {
           "level": 3,
@@ -310,7 +350,7 @@
     {
       "path": "SECURITY.md",
       "title": "Security and private reporting",
-      "lines": 39,
+      "lines": 45,
       "headings": [
         {
           "level": 2,
@@ -530,7 +570,7 @@
     {
       "path": "docs/implementation/04-installation.md",
       "title": "04 Installation and configuration",
-      "lines": 165,
+      "lines": 166,
       "headings": [
         {
           "level": 2,
@@ -905,7 +945,7 @@
     {
       "path": "docs/implementation/12-developer-guide.md",
       "title": "12 Developer guide",
-      "lines": 47,
+      "lines": 49,
       "headings": [
         {
           "level": 2,
@@ -1114,7 +1154,7 @@
     {
       "path": "docs/install/02-install-with-docker.md",
       "title": "2 Install on a server with Docker",
-      "lines": 85,
+      "lines": 142,
       "headings": [
         {
           "level": 2,
@@ -1128,8 +1168,13 @@
         },
         {
           "level": 2,
-          "text": "If you see a certificate warning",
-          "anchor": "if-you-see-a-certificate-warning"
+          "text": "Configure your own reverse proxy",
+          "anchor": "configure-your-own-reverse-proxy"
+        },
+        {
+          "level": 2,
+          "text": "Migrate an older bundled-proxy installation",
+          "anchor": "migrate-an-older-bundled-proxy-installation"
         }
       ]
     },
@@ -1266,7 +1311,7 @@
     {
       "path": "docs/install/08-looking-after-it.md",
       "title": "8 Looking after it",
-      "lines": 81,
+      "lines": 75,
       "headings": [
         {
           "level": 2,
@@ -1290,8 +1335,8 @@
         },
         {
           "level": 2,
-          "text": "Replace the certificate (Docker)",
-          "anchor": "replace-the-certificate-docker"
+          "text": "Maintain HTTPS and the reverse proxy",
+          "anchor": "maintain-https-and-the-reverse-proxy"
         },
         {
           "level": 2,
@@ -1430,7 +1475,7 @@
     {
       "path": "release/README.md",
       "title": "Build a Docker-first preview candidate",
-      "lines": 96,
+      "lines": 106,
       "headings": [
         {
           "level": 2,
@@ -1456,13 +1501,40 @@
           "level": 2,
           "text": "Application image provenance",
           "anchor": "application-image-provenance"
+        },
+        {
+          "level": 2,
+          "text": "Proxy ownership in current source",
+          "anchor": "proxy-ownership-in-current-source"
+        }
+      ]
+    },
+    {
+      "path": "release/ghcr.md",
+      "title": "Container image delivery",
+      "lines": 96,
+      "headings": [
+        {
+          "level": 2,
+          "text": "Images and pull commands",
+          "anchor": "images-and-pull-commands"
+        },
+        {
+          "level": 2,
+          "text": "Maintainer publication procedure",
+          "anchor": "maintainer-publication-procedure"
+        },
+        {
+          "level": 2,
+          "text": "Proxy ownership in current source",
+          "anchor": "proxy-ownership-in-current-source"
         }
       ]
     },
     {
       "path": "release/publish.md",
       "title": "Publish a Docker-first public preview",
-      "lines": 83,
+      "lines": 94,
       "headings": [
         {
           "level": 2,
@@ -1478,6 +1550,11 @@
           "level": 2,
           "text": "Application image provenance",
           "anchor": "application-image-provenance"
+        },
+        {
+          "level": 2,
+          "text": "Proxy ownership in current source",
+          "anchor": "proxy-ownership-in-current-source"
         }
       ]
     },
@@ -1589,6 +1666,7 @@
     "symbol_source": "repomix (tree-sitter signatures)",
     "routes": [
       "api/__init__.py",
+      "api/adoption.py",
       "api/auth.py",
       "api/briefing.py",
       "api/collection_coverage.py",
@@ -1603,6 +1681,7 @@
       "api/observed_reports.py",
       "api/observed_usage.py",
       "api/oidc.py",
+      "api/outcomes.py",
       "api/redact.py",
       "api/routers/__init__.py",
       "api/routers/admin.py",
@@ -1610,6 +1689,7 @@
       "api/routers/branding.py",
       "api/routers/costs.py",
       "api/routers/metrics.py",
+      "api/routers/outcomes.py",
       "api/schedules.py",
       "api/schemas.py",
       "api/surfaces.py",
@@ -1635,6 +1715,7 @@
       "frontend/src/pages/LicencesPage.tsx",
       "frontend/src/pages/LoginPage.tsx",
       "frontend/src/pages/OpportunitiesPage.tsx",
+      "frontend/src/pages/OutcomesPage.tsx",
       "frontend/src/pages/OverviewPage.tsx",
       "frontend/src/pages/PatternsPage.tsx",
       "frontend/src/pages/PeopleCoachingPage.tsx",
@@ -1650,9 +1731,21 @@
       "frontend/src/pages/UseCasesPage.tsx",
       "frontend/src/pages/UsersPage.tsx",
       "frontend/src/pages/WastagePage.tsx",
-      "frontend/src/pages/WhereUsedPage.tsx"
+      "frontend/src/pages/WhereUsedPage.tsx",
+      "frontend/src/pages/useSpecialistReport.tsx"
     ],
     "files": [
+      {
+        "path": "api/adoption.py",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "cohorts",
+            "parent": "",
+            "signature": "cohorts(session: AsyncSession, *, f: metrics.TaskFilter, scope: str) -> dict"
+          }
+        ]
+      },
       {
         "path": "api/auth.py",
         "symbols": [
@@ -2596,6 +2689,71 @@
         ]
       },
       {
+        "path": "api/outcomes.py",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "calendar_date",
+            "parent": "",
+            "signature": "calendar_date(value)"
+          },
+          {
+            "kind": "class",
+            "name": "Record",
+            "parent": "",
+            "signature": "class Record(BaseModel)"
+          },
+          {
+            "kind": "class",
+            "name": "Intervention",
+            "parent": "",
+            "signature": "class Intervention(Record)"
+          },
+          {
+            "kind": "class",
+            "name": "Cash",
+            "parent": "",
+            "signature": "class Cash(Record)"
+          },
+          {
+            "kind": "function",
+            "name": "check_source",
+            "parent": "",
+            "signature": "check_source(source: str) -> None"
+          },
+          {
+            "kind": "class",
+            "name": "Measurement",
+            "parent": "",
+            "signature": "class Measurement(Record)"
+          },
+          {
+            "kind": "function",
+            "name": "check",
+            "parent": "Measurement",
+            "signature": "check(self)"
+          },
+          {
+            "kind": "class",
+            "name": "Target",
+            "parent": "",
+            "signature": "class Target(Record)"
+          },
+          {
+            "kind": "function",
+            "name": "period_report",
+            "parent": "",
+            "signature": "period_report(item: Measurement, target: Target, *, baseline: bool = False) -> dict"
+          },
+          {
+            "kind": "function",
+            "name": "report",
+            "parent": "",
+            "signature": "report(target: Target) -> dict"
+          }
+        ]
+      },
+      {
         "path": "api/redact.py",
         "symbols": [
           {
@@ -2839,6 +2997,59 @@
             "name": "get_personal_comparison",
             "parent": "",
             "signature": "@router.get(\"/personal/{user_id}/comparison\") -> get_personal_comparison(user_id: str, session: AsyncSession = Depends(get_session))"
+          }
+        ]
+      },
+      {
+        "path": "api/routers/outcomes.py",
+        "symbols": [
+          {
+            "kind": "const",
+            "name": "CONFLICT",
+            "parent": "",
+            "signature": "CONFLICT = \"This target has changed. Reload before correcting it.\""
+          },
+          {
+            "kind": "function",
+            "name": "workspace",
+            "parent": "",
+            "signature": "workspace(session: Session, response: Response) -> str | None"
+          },
+          {
+            "kind": "function",
+            "name": "ago",
+            "parent": "",
+            "signature": "ago(days)"
+          },
+          {
+            "kind": "function",
+            "name": "period",
+            "parent": "",
+            "signature": "period(age, value, *, pending=False, cash=None)"
+          },
+          {
+            "kind": "function",
+            "name": "current",
+            "parent": "",
+            "signature": "current(session: AsyncSession, space: str, target_id: UUID) -> Revision"
+          },
+          {
+            "kind": "route",
+            "name": "read_for_edit",
+            "parent": "",
+            "signature": "@router.get(\"/admin/outcomes/{target_id}\") -> read_for_edit(target_id: UUID, session: Session, space: Editor)"
+          },
+          {
+            "kind": "function",
+            "name": "store",
+            "parent": "",
+            "signature": "store(session: AsyncSession, space: str, target_id: UUID, version: int, target: Target)"
+          },
+          {
+            "kind": "route",
+            "name": "create",
+            "parent": "",
+            "signature": "@router.post(\"/admin/outcomes\", status_code=201) -> create(target: Target, session: Session, space: Editor)"
           }
         ]
       },
@@ -3176,6 +3387,29 @@
             "name": "usage_options",
             "parent": "",
             "signature": "usage_options(session: AsyncSession, *, include_excluded: bool = False) -> dict[str, list[str]]"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/App.tsx",
+        "symbols": [
+          {
+            "kind": "const",
+            "name": "org",
+            "parent": "",
+            "signature": "const org = (element: JSX.Element)"
+          },
+          {
+            "kind": "const",
+            "name": "exec",
+            "parent": "",
+            "signature": "const exec = (element: JSX.Element)"
+          },
+          {
+            "kind": "const",
+            "name": "admin",
+            "parent": "",
+            "signature": "const admin = (element: JSX.Element)"
           }
         ]
       },
@@ -4142,6 +4376,29 @@
         ]
       },
       {
+        "path": "frontend/src/components/AdoptionCohorts.tsx",
+        "symbols": [
+          {
+            "kind": "interface",
+            "name": "Report",
+            "parent": "",
+            "signature": "interface Report"
+          },
+          {
+            "kind": "const",
+            "name": "number",
+            "parent": "",
+            "signature": "const number = (n: number)"
+          },
+          {
+            "kind": "const",
+            "name": "share",
+            "parent": "",
+            "signature": "const share = (row: Counts)"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/components/AdoptionControls.tsx",
         "symbols": [
           {
@@ -4271,6 +4528,12 @@
             "name": "fillOf",
             "parent": "",
             "signature": "const fillOf = (s: Slice, i: number)"
+          },
+          {
+            "kind": "const",
+            "name": "format",
+            "parent": "",
+            "signature": "const format = (v: number) => percent ? `$"
           }
         ]
       },
@@ -4555,6 +4818,12 @@
           },
           {
             "kind": "function",
+            "name": "NavIcon",
+            "parent": "",
+            "signature": "function NavIcon("
+          },
+          {
+            "kind": "function",
             "name": "BrandMark",
             "parent": "",
             "signature": "function BrandMark()"
@@ -4570,6 +4839,12 @@
             "name": "loadOpen",
             "parent": "",
             "signature": "function loadOpen(): Record<string, boolean>"
+          },
+          {
+            "kind": "const",
+            "name": "shortcut",
+            "parent": "",
+            "signature": "const shortcut = (e: KeyboardEvent) =>"
           },
           {
             "kind": "const",
@@ -4613,16 +4888,21 @@
             "signature": "const metricLabel = (measure: LocationMeasure)"
           },
           {
-            "kind": "function",
-            "name": "ChartData",
-            "parent": "",
-            "signature": "function ChartData("
-          },
-          {
             "kind": "const",
             "name": "showCount",
             "parent": "",
             "signature": "const showCount = (count: number) => `$"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/components/LocationSunburst.tsx",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "LocationSunburst",
+            "parent": "",
+            "signature": "export default function LocationSunburst({ rows, measure }"
           }
         ]
       },
@@ -4702,6 +4982,52 @@
         ]
       },
       {
+        "path": "frontend/src/components/OutcomeEditor.tsx",
+        "symbols": [
+          {
+            "kind": "type",
+            "name": "Draft",
+            "parent": "",
+            "signature": "export type Draft = { id: string; revision: number; target: Target };"
+          },
+          {
+            "kind": "function",
+            "name": "update",
+            "parent": "",
+            "signature": "function update(patch: Partial<Measurement>)"
+          },
+          {
+            "kind": "function",
+            "name": "revise",
+            "parent": "",
+            "signature": "function revise(patch: Partial<Measurement>)"
+          },
+          {
+            "kind": "function",
+            "name": "finance",
+            "parent": "",
+            "signature": "function finance(patch: Partial<Cash>)"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/components/OverviewDecisions.tsx",
+        "symbols": [
+          {
+            "kind": "const",
+            "name": "count",
+            "parent": "",
+            "signature": "const count = (value?: number | null)"
+          },
+          {
+            "kind": "const",
+            "name": "value",
+            "parent": "",
+            "signature": "const value = (v: number | null)"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/components/PageHelp.tsx",
         "symbols": [
           {
@@ -4752,21 +5078,9 @@
           },
           {
             "kind": "function",
-            "name": "axisLabel",
-            "parent": "",
-            "signature": "function axisLabel(name: string): string"
-          },
-          {
-            "kind": "function",
             "name": "RankedBars",
             "parent": "",
             "signature": "export default function RankedBars({ title, rows, measure, scope, status, empty, colour = 0 }"
-          },
-          {
-            "kind": "const",
-            "name": "name",
-            "parent": "",
-            "signature": "const name = (key: string)"
           }
         ]
       },
@@ -4861,8 +5175,49 @@
         ]
       },
       {
+        "path": "frontend/src/components/ValueScenario.tsx",
+        "symbols": [
+          {
+            "kind": "const",
+            "name": "number",
+            "parent": "",
+            "signature": "const number = (n: number) => n.toLocaleString(\"en-GB\","
+          },
+          {
+            "kind": "function",
+            "name": "ValueScenario",
+            "parent": "",
+            "signature": "export default function ValueScenario()"
+          },
+          {
+            "kind": "const",
+            "name": "change",
+            "parent": "",
+            "signature": "const change = (patch: Partial<Scenario>)"
+          },
+          {
+            "kind": "const",
+            "name": "money",
+            "parent": "",
+            "signature": "const money = (n: number) => n.toLocaleString(\"en-GB\","
+          }
+        ]
+      },
+      {
         "path": "frontend/src/components/chartTheme.tsx",
         "symbols": [
+          {
+            "kind": "function",
+            "name": "chartTheme",
+            "parent": "",
+            "signature": "export function chartTheme(node: HTMLElement)"
+          },
+          {
+            "kind": "const",
+            "name": "colour",
+            "parent": "",
+            "signature": "const colour = (key: string) => css.getPropertyValue(`--chart-$"
+          },
           {
             "kind": "function",
             "name": "gradId",
@@ -4878,6 +5233,35 @@
         ]
       },
       {
+        "path": "frontend/src/components/outcomeEvidence.ts",
+        "symbols": [
+          {
+            "kind": "type",
+            "name": "Cash",
+            "parent": "",
+            "signature": "export type Cash ="
+          },
+          {
+            "kind": "type",
+            "name": "Measurement",
+            "parent": "",
+            "signature": "export type Measurement ="
+          },
+          {
+            "kind": "function",
+            "name": "reviseCash",
+            "parent": "",
+            "signature": "export function reviseCash(cash: Cash, patch: Partial<Cash>): Cash"
+          },
+          {
+            "kind": "function",
+            "name": "reviseMeasurement",
+            "parent": "",
+            "signature": "export function reviseMeasurement(item: Measurement, patch: Partial<Measurement>): Measurement"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/components/rankedBarData.ts",
         "symbols": [
           {
@@ -4885,6 +5269,24 @@
             "name": "RankedBar",
             "parent": "",
             "signature": "export type RankedBar = { id: string; name: string; value: number };"
+          },
+          {
+            "kind": "type",
+            "name": "ComparisonRow",
+            "parent": "",
+            "signature": "export type ComparisonRow ="
+          },
+          {
+            "kind": "function",
+            "name": "comparisonRows",
+            "parent": "",
+            "signature": "export function comparisonRows(rows: ComparisonRow[], scale: number, ranked = true)"
+          },
+          {
+            "kind": "function",
+            "name": "countShare",
+            "parent": "",
+            "signature": "export function countShare(value: number, total: number)"
           },
           {
             "kind": "function",
@@ -4911,21 +5313,51 @@
           },
           {
             "kind": "function",
+            "name": "useJourney",
+            "parent": "",
+            "signature": "export function useJourney()"
+          },
+          {
+            "kind": "function",
+            "name": "useReportState",
+            "parent": "",
+            "signature": "export function useReportState<T>(name: string, initial: T)"
+          },
+          {
+            "kind": "const",
+            "name": "read",
+            "parent": "",
+            "signature": "const read = ()"
+          },
+          {
+            "kind": "const",
+            "name": "set",
+            "parent": "",
+            "signature": "const set = (value: React.SetStateAction<T>) => setState(old => ("
+          },
+          {
+            "kind": "function",
             "name": "FiltersProvider",
             "parent": "",
             "signature": "export function FiltersProvider("
           },
           {
             "kind": "const",
-            "name": "set",
+            "name": "go",
             "parent": "",
-            "signature": "const set = (patch: Partial<FilterState>) => setState((s) => ("
+            "signature": "const go = (path: string, patch?: Partial<FilterState>, person?: string) =>"
           },
           {
             "kind": "const",
             "name": "reset",
             "parent": "",
             "signature": "const reset = ()"
+          },
+          {
+            "kind": "function",
+            "name": "useFilters",
+            "parent": "",
+            "signature": "export function useFilters(): Filters"
           },
           {
             "kind": "function",
@@ -4938,6 +5370,64 @@
             "name": "filterDeps",
             "parent": "",
             "signature": "export function filterDeps(f: FilterState): string"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/filters/ReportNavigation.tsx",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "ReportLink",
+            "parent": "",
+            "signature": "export function ReportLink({ to, patch, person, children, className = link }"
+          },
+          {
+            "kind": "function",
+            "name": "ReportNavigation",
+            "parent": "",
+            "signature": "export function ReportNavigation()"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/filters/reportScope.ts",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "reportPath",
+            "parent": "",
+            "signature": "export function reportPath(path: string)"
+          },
+          {
+            "kind": "function",
+            "name": "reportScope",
+            "parent": "",
+            "signature": "export function reportScope(pathname: string, org: boolean, selection: FilterState, empty: FilterState)"
+          },
+          {
+            "kind": "function",
+            "name": "permittedReports",
+            "parent": "",
+            "signature": "export function permittedReports(audience: NavAudience)"
+          },
+          {
+            "kind": "interface",
+            "name": "Visit",
+            "parent": "",
+            "signature": "export interface Visit"
+          },
+          {
+            "kind": "function",
+            "name": "nextVisit",
+            "parent": "",
+            "signature": "export function nextVisit(path: string, selection: FilterState, from?: string,"
+          },
+          {
+            "kind": "function",
+            "name": "resolveVisit",
+            "parent": "",
+            "signature": "export function resolveVisit(path: string, action: string, previous: Visit, empty: FilterState,"
           }
         ]
       },
@@ -4955,6 +5445,47 @@
             "name": "useSetupStatus",
             "parent": "",
             "signature": "export function useSetupStatus(enabled: boolean): SetupStatus"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/lib/adoptionCohorts.ts",
+        "symbols": [
+          {
+            "kind": "interface",
+            "name": "Counts",
+            "parent": "",
+            "signature": "export interface Counts"
+          },
+          {
+            "kind": "interface",
+            "name": "Department",
+            "parent": "",
+            "signature": "export interface Department extends Counts"
+          },
+          {
+            "kind": "function",
+            "name": "comparisonNote",
+            "parent": "",
+            "signature": "export function comparisonNote(reason?: string)"
+          },
+          {
+            "kind": "function",
+            "name": "ranked",
+            "parent": "",
+            "signature": "export function ranked(rows: Department[])"
+          },
+          {
+            "kind": "const",
+            "name": "share",
+            "parent": "",
+            "signature": "const share = (row: Counts)"
+          },
+          {
+            "kind": "function",
+            "name": "bands",
+            "parent": "",
+            "signature": "export function bands(row: Counts)"
           }
         ]
       },
@@ -5035,7 +5566,7 @@
             "kind": "function",
             "name": "appTrendPanels",
             "parent": "",
-            "signature": "export function appTrendPanels(report: AppTrendReport, measure: AdoptionMeasure, sort: AppTrendSort)"
+            "signature": "export function appTrendPanels(report: AppTrendReport &"
           }
         ]
       },
@@ -5135,6 +5666,29 @@
             "name": "byValue",
             "parent": "",
             "signature": "const byValue = (a: CategorySlice, b: CategorySlice)"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/lib/coachingOpportunities.ts",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "rankOpportunities",
+            "parent": "",
+            "signature": "export function rankOpportunities("
+          },
+          {
+            "kind": "function",
+            "name": "previousDates",
+            "parent": "",
+            "signature": "export function previousDates(from: string, to: string)"
+          },
+          {
+            "kind": "function",
+            "name": "previousCount",
+            "parent": "",
+            "signature": "export function previousCount("
           }
         ]
       },
@@ -5532,6 +6086,12 @@
           },
           {
             "kind": "function",
+            "name": "searchReports",
+            "parent": "",
+            "signature": "export function searchReports(sections: NavSection[], query: string): NavItem[]"
+          },
+          {
+            "kind": "function",
             "name": "sectionForPath",
             "parent": "",
             "signature": "export function sectionForPath(sections: NavSection[], pathname: string): string | null"
@@ -5558,6 +6118,41 @@
             "name": "overviewApps",
             "parent": "",
             "signature": "export function overviewApps(rows"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/lib/overviewDecisions.ts",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "previousPeriod",
+            "parent": "",
+            "signature": "export function previousPeriod(from: string, to: string)"
+          },
+          {
+            "kind": "type",
+            "name": "Observation",
+            "parent": "",
+            "signature": "export type Observation ="
+          },
+          {
+            "kind": "function",
+            "name": "periodPoint",
+            "parent": "",
+            "signature": "export function periodPoint(report: UsageReport | null, from: string, to: string): Observation"
+          },
+          {
+            "kind": "function",
+            "name": "monthlyPoints",
+            "parent": "",
+            "signature": "export function monthlyPoints(report: UsageReport): Observation[]"
+          },
+          {
+            "kind": "function",
+            "name": "difference",
+            "parent": "",
+            "signature": "export function difference(now: number | null, was: number | null, points = false)"
           }
         ]
       },
@@ -5758,6 +6353,35 @@
         ]
       },
       {
+        "path": "frontend/src/lib/valueScenario.ts",
+        "symbols": [
+          {
+            "kind": "type",
+            "name": "Scenario",
+            "parent": "",
+            "signature": "export type Scenario = typeof emptyScenario;"
+          },
+          {
+            "kind": "function",
+            "name": "modelScenario",
+            "parent": "",
+            "signature": "export function modelScenario(input: Scenario)"
+          },
+          {
+            "kind": "const",
+            "name": "positiveCount",
+            "parent": "",
+            "signature": "const positiveCount = (s: string)"
+          },
+          {
+            "kind": "const",
+            "name": "netAt",
+            "parent": "",
+            "signature": "const netAt = (time: number) =>"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/lib/workingHours.ts",
         "symbols": [
           {
@@ -5866,6 +6490,17 @@
         ]
       },
       {
+        "path": "frontend/src/pages/ConversationsPage.tsx",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "ConversationsPage",
+            "parent": "",
+            "signature": "export default function ConversationsPage()"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/pages/CostPage.tsx",
         "symbols": [
           {
@@ -5889,6 +6524,17 @@
         ]
       },
       {
+        "path": "frontend/src/pages/ExecCostPage.tsx",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "ExecCostPage",
+            "parent": "",
+            "signature": "export default function ExecCostPage()"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/pages/LaggardsPage.tsx",
         "symbols": [
           {
@@ -5908,29 +6554,6 @@
             "name": "LaggardsPage",
             "parent": "",
             "signature": "export default function LaggardsPage()"
-          }
-        ]
-      },
-      {
-        "path": "frontend/src/pages/LeaderboardsPage.tsx",
-        "symbols": [
-          {
-            "kind": "function",
-            "name": "showing",
-            "parent": "",
-            "signature": "function showing(shown: number, total: number, noun: string): string"
-          },
-          {
-            "kind": "function",
-            "name": "LeaderboardsPage",
-            "parent": "",
-            "signature": "export default function LeaderboardsPage()"
-          },
-          {
-            "kind": "const",
-            "name": "top",
-            "parent": "",
-            "signature": "const top = (rows"
           }
         ]
       },
@@ -5982,6 +6605,29 @@
             "name": "save",
             "parent": "",
             "signature": "async function save()"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/pages/OutcomesPage.tsx",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "Evidence",
+            "parent": "",
+            "signature": "function Evidence("
+          },
+          {
+            "kind": "function",
+            "name": "reload",
+            "parent": "",
+            "signature": "function reload()"
+          },
+          {
+            "kind": "function",
+            "name": "edit",
+            "parent": "",
+            "signature": "async function edit(id: string)"
           }
         ]
       },
@@ -6192,6 +6838,29 @@
         ]
       },
       {
+        "path": "frontend/src/pages/useSpecialistReport.tsx",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "useSpecialistReport",
+            "parent": "",
+            "signature": "export function useSpecialistReport<T>(path: string, name: string)"
+          },
+          {
+            "kind": "function",
+            "name": "finish",
+            "parent": "",
+            "signature": "function finish(data: T | null)"
+          },
+          {
+            "kind": "const",
+            "name": "retry",
+            "parent": "",
+            "signature": "const retry = ()"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/theme/ThemeContext.tsx",
         "symbols": [
           {
@@ -6372,6 +7041,30 @@
             "name": "unset_env",
             "parent": "",
             "signature": "unset_env()"
+          },
+          {
+            "kind": "function",
+            "name": "valid_public_url",
+            "parent": "",
+            "signature": "valid_public_url()"
+          },
+          {
+            "kind": "function",
+            "name": "valid_bind_address",
+            "parent": "",
+            "signature": "valid_bind_address()"
+          },
+          {
+            "kind": "function",
+            "name": "validate_proxy_settings",
+            "parent": "",
+            "signature": "validate_proxy_settings()"
+          },
+          {
+            "kind": "function",
+            "name": "refuse_legacy_proxy",
+            "parent": "",
+            "signature": "refuse_legacy_proxy()"
           },
           {
             "kind": "function",
@@ -6568,6 +7261,149 @@
             "name": "first_read_guidance",
             "parent": "",
             "signature": "first_read_guidance(public_preview: bool) -> str"
+          },
+          {
+            "kind": "function",
+            "name": "main",
+            "parent": "",
+            "signature": "main() -> None"
+          }
+        ]
+      },
+      {
+        "path": "release/publish_ghcr.py",
+        "symbols": [
+          {
+            "kind": "const",
+            "name": "REPOSITORY",
+            "parent": "",
+            "signature": "REPOSITORY = \"loryanstrant/MicrosoftCopilot-Insights\""
+          },
+          {
+            "kind": "const",
+            "name": "VERSION",
+            "parent": "",
+            "signature": "VERSION = \"0.1.1\""
+          },
+          {
+            "kind": "const",
+            "name": "ZIP_NAME",
+            "parent": "",
+            "signature": "ZIP_NAME = f\"CopilotInsights-{VERSION}.zip\""
+          },
+          {
+            "kind": "const",
+            "name": "ZIP_SHA256",
+            "parent": "",
+            "signature": "ZIP_SHA256 = \"34590c94edd3908714a7e611e7dd40e22893b09760980b0ee3f097f356ad7aed\""
+          },
+          {
+            "kind": "const",
+            "name": "SOURCE_COMMIT",
+            "parent": "",
+            "signature": "SOURCE_COMMIT = \"c144f829747a3fb66bbccfb50a029d387555cd46\""
+          },
+          {
+            "kind": "const",
+            "name": "PUBLIC_TREE",
+            "parent": "",
+            "signature": "PUBLIC_TREE = \"f029301d81a5d6967c60efcaa4d474450a410ec70049f17635b3161b47425512\""
+          },
+          {
+            "kind": "const",
+            "name": "CONFIGS",
+            "parent": "",
+            "signature": "CONFIGS ="
+          },
+          {
+            "kind": "const",
+            "name": "ACCEPT",
+            "parent": "",
+            "signature": "ACCEPT = \", \".join((\"application/vnd.oci.image.manifest.v1+json\","
+          },
+          {
+            "kind": "function",
+            "name": "require",
+            "parent": "",
+            "signature": "require(condition: bool, message: str) -> None"
+          },
+          {
+            "kind": "function",
+            "name": "sha256",
+            "parent": "",
+            "signature": "sha256(path: Path) -> str"
+          },
+          {
+            "kind": "function",
+            "name": "safe_name",
+            "parent": "",
+            "signature": "safe_name(name: str) -> bool"
+          },
+          {
+            "kind": "function",
+            "name": "inspect_archive",
+            "parent": "",
+            "signature": "inspect_archive(path: Path, component: str, entry: dict) -> dict"
+          },
+          {
+            "kind": "function",
+            "name": "validate_package",
+            "parent": "",
+            "signature": "validate_package(package: Path, destination: Path) -> dict"
+          },
+          {
+            "kind": "class",
+            "name": "RefuseRedirects",
+            "parent": "",
+            "signature": "class RefuseRedirects(urllib.request.HTTPRedirectHandler)"
+          },
+          {
+            "kind": "function",
+            "name": "redirect_request",
+            "parent": "RefuseRedirects",
+            "signature": "redirect_request(self, req, fp, code, msg, headers, newurl)"
+          },
+          {
+            "kind": "function",
+            "name": "authenticated_open",
+            "parent": "",
+            "signature": "authenticated_open(request: urllib.request.Request, *, timeout: int)"
+          },
+          {
+            "kind": "function",
+            "name": "registry_token",
+            "parent": "",
+            "signature": "registry_token(component: str, credential: str, actor: str) -> str"
+          },
+          {
+            "kind": "function",
+            "name": "remote_manifest",
+            "parent": "",
+            "signature": "remote_manifest(component: str, token: str) -> tuple[dict, str] | None"
+          },
+          {
+            "kind": "function",
+            "name": "check_remote",
+            "parent": "",
+            "signature": "check_remote(remote: tuple[dict, str] | None, expected: dict) -> None"
+          },
+          {
+            "kind": "function",
+            "name": "require_workflow",
+            "parent": "",
+            "signature": "require_workflow() -> None"
+          },
+          {
+            "kind": "function",
+            "name": "push_image",
+            "parent": "",
+            "signature": "push_image(component: str, image: dict, token: str) -> None"
+          },
+          {
+            "kind": "function",
+            "name": "publish",
+            "parent": "",
+            "signature": "publish(images: dict) -> dict"
           },
           {
             "kind": "function",
@@ -7888,6 +8724,18 @@
           },
           {
             "kind": "class",
+            "name": "LicenseSnapshot",
+            "parent": "",
+            "signature": "class LicenseSnapshot(Base)"
+          },
+          {
+            "kind": "class",
+            "name": "LicenseAssignment",
+            "parent": "",
+            "signature": "class LicenseAssignment(Base)"
+          },
+          {
+            "kind": "class",
             "name": "LicenseCount",
             "parent": "",
             "signature": "class LicenseCount(Base)"
@@ -7933,6 +8781,17 @@
             "name": "PromptFrustration",
             "parent": "",
             "signature": "class PromptFrustration(Base)"
+          }
+        ]
+      },
+      {
+        "path": "shared/outcome_models.py",
+        "symbols": [
+          {
+            "kind": "class",
+            "name": "TargetRevision",
+            "parent": "",
+            "signature": "class TargetRevision(Base)"
           }
         ]
       },
@@ -8328,6 +9187,12 @@
             "signature": "history_app(value: str | None) -> str | None"
           },
           {
+            "kind": "const",
+            "name": "HOST_NAMES",
+            "parent": "",
+            "signature": "HOST_NAMES ="
+          },
+          {
             "kind": "function",
             "name": "host_app",
             "parent": "",
@@ -8443,7 +9308,7 @@
             "kind": "const",
             "name": "APP_VERSION",
             "parent": "",
-            "signature": "APP_VERSION = \"0.1.1\""
+            "signature": "APP_VERSION = \"0.1.2\""
           },
           {
             "kind": "const",
@@ -10699,11 +11564,15 @@
     ]
   },
   "tests": [
+    "frontend/src/components/outcomeEvidence.test.ts",
     "frontend/src/components/rankedBarData.test.ts",
+    "frontend/src/filters/reportScope.test.ts",
+    "frontend/src/lib/adoptionCohorts.test.ts",
     "frontend/src/lib/analysisCoverage.test.ts",
     "frontend/src/lib/appTrends.test.ts",
     "frontend/src/lib/backfillStats.test.ts",
     "frontend/src/lib/chartStyles.test.ts",
+    "frontend/src/lib/coachingOpportunities.test.ts",
     "frontend/src/lib/contentAvailability.test.ts",
     "frontend/src/lib/copilotApps.test.ts",
     "frontend/src/lib/filterOptions.test.ts",
@@ -10712,11 +11581,13 @@
     "frontend/src/lib/monthlyCoverage.test.ts",
     "frontend/src/lib/navSections.test.ts",
     "frontend/src/lib/overviewApps.test.ts",
+    "frontend/src/lib/overviewDecisions.test.ts",
     "frontend/src/lib/promptPrivacy.test.ts",
     "frontend/src/lib/promptsOnlyReports.test.ts",
     "frontend/src/lib/settingsSource.test.ts",
     "frontend/src/lib/sourceComparison.test.ts",
     "frontend/src/lib/uiFeedback.test.ts",
+    "frontend/src/lib/valueScenario.test.ts",
     "frontend/src/lib/workingHours.test.ts",
     "tests/_payloads.py",
     "tests/catalogue_on_postgres.py",
@@ -10763,10 +11634,12 @@
     "tests/test_admin_group.py",
     "tests/test_admin_test_groups.py",
     "tests/test_admin_working_hours.py",
+    "tests/test_adoption_history.py",
     "tests/test_analysis.py",
     "tests/test_analysis_prose_boundary.py",
     "tests/test_analysis_volume.py",
     "tests/test_api_healthcheck.py",
+    "tests/test_app_attribution.py",
     "tests/test_app_filter.py",
     "tests/test_app_trends.py",
     "tests/test_audit.py",
@@ -10807,6 +11680,7 @@
     "tests/test_diagnostics.py",
     "tests/test_dual_source_usage.py",
     "tests/test_executive_view.py",
+    "tests/test_external_proxy_install.py",
     "tests/test_figure_consistency.py",
     "tests/test_filter_honesty.py",
     "tests/test_frustration.py",
@@ -10845,6 +11719,8 @@
     "tests/test_observed_usage_reports.py",
     "tests/test_oidc.py",
     "tests/test_opportunities.py",
+    "tests/test_outcome_schema_registration.py",
+    "tests/test_outcomes.py",
     "tests/test_outer_diagnostics.py",
     "tests/test_page_queries.py",
     "tests/test_page_timing_batches.py",
@@ -10854,6 +11730,7 @@
     "tests/test_policies.py",
     "tests/test_prompt_reader.py",
     "tests/test_prompts_only_acceptance.py",
+    "tests/test_publish_ghcr.py",
     "tests/test_references.py",
     "tests/test_refresh_schedule.py",
     "tests/test_release_guidance.py",
@@ -10896,6 +11773,7 @@
   "operations": [
     ".dockerignore",
     ".env.example",
+    ".github/workflows/publish-ghcr.yml",
     ".github/workflows/publish-images.yml",
     ".github/workflows/tests.yml",
     "Dockerfile",
@@ -10934,6 +11812,8 @@
     "alembic/versions/0031_dual_source_usage.py",
     "alembic/versions/0032_prompt_frustration.py",
     "alembic/versions/0033_prompts_only_retention.py",
+    "alembic/versions/0034_adoption_history.py",
+    "alembic/versions/0035_outcome_targets.py",
     "docker-compose.yml",
     "install/docker/compose.yaml"
   ],
@@ -10951,7 +11831,7 @@
   },
   "generated": {
     "source_commit": "HEAD",
-    "content_hash": "940dc1aa2fd2f0ea",
+    "content_hash": "4187947c8c2af441",
     "generator": "navgen"
   }
 }

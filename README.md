@@ -9,8 +9,8 @@ user prompts.
 
 > Community project, MIT-licensed. Not covered by a Microsoft support agreement.
 
-> **Docker-first public preview candidate (0.1.1).** The approved scope is bounded
-> Linux/amd64 pilots, with a planned `v0.1.1` prerelease, not a stable release or a claim
+> **Docker-first public preview candidate (0.1.2).** The approved scope is bounded
+> Linux/amd64 pilots, with a planned `v0.1.2` prerelease, not a stable release or a claim
 > that a package has been published. Windows/Azure installers and the one-click Azure
 > route remain unverified; cross-version upgrades and large-tenant performance are not qualified.
 > Public distribution includes a current-source snapshot, Docker ZIP and approved GHCR delivery
@@ -21,6 +21,11 @@ user prompts.
 > Public destination: [source repository](https://github.com/loryanstrant/MicrosoftCopilot-Insights)
 > and [preview releases](https://github.com/loryanstrant/MicrosoftCopilot-Insights/releases).
 > Hosting the app yourself does not prevent eligible prompts being sent to the configured model deployment.
+
+Docker installation in current source supplies API, worker and PostgreSQL only.
+You provide the HTTPS reverse proxy and certificates. The existing public 0.1.1 ZIP
+predates this change; a replacement proxy-free release has not been published.
+See the [Docker guide](docs/install/02-install-with-docker.md) before installing or updating.
 
 ## Screenshots
 
@@ -34,7 +39,8 @@ Local password sign-in on an unconnected evaluation install. Work-account sign-i
 
 ### Overview
 
-Every Copilot app first — which apps people use, and how much of it is Cowork — then Cowork in detail.
+Start with priorities, trends and comparisons. Open the detailed reports to investigate a finding,
+or press Ctrl+K to search the reports available to your role.
 
 ![The Overview page](docs/screenshots/overview.png)
 
@@ -56,33 +62,64 @@ The last 30 days against the 30 before, in plain English, with every figure take
 
 ![The Executive briefing page](docs/screenshots/executive-briefing.png)
 
-### Adoption
+### Adoption & engagement
 
-Who holds a Copilot licence, who is actually using it, and where it has not landed yet.
+Compare all apps or Cowork alone across four consecutive seven-day blocks. Regular users appear
+in three or four blocks, occasional users in one or two. Complete licence syncs record daily
+assignments and departments for 90 days. The report identifies any current-snapshot fallback.
+History starts at collection, not deployment of a backdated estimate. Newly activated means first
+observed use; lapsing means previously regular but now below three weeks. Comparisons require
+both snapshots and 56 days of collection coverage. Missing history is not zero activity.
 
-![The Adoption page](docs/screenshots/adoption.png)
+![Adoption and engagement by department](docs/screenshots/adoption.png)
 
-### Cost summary
+### Value & ROI
 
-Licences paid for, Copilot Credits consumed and Azure spend, on one page.
+Enter costs and usable time recovered for the same period, population and currency. Count each
+charge once. The break-even and sensitivity figures model capacity, not realised savings.
+Cowork consumption remains available separately.
 
-![The Cost summary page](docs/screenshots/cost-summary.png)
+![Value and ROI scenario with break-even analysis](docs/screenshots/cost-summary.png)
+
+### Outcomes & targets
+
+Administrators with executive access can add a business measure, baseline, target, intervention
+and dated follow-ups. Record evidence from outside Copilot, not guesses from prompt volume.
+Executive readers see progress and period-specific realised ROI, not private financial inputs.
+ROI uses independently confirmed cash benefits and actual costs for the same period, scope
+and currency. Confirmation is administrator-attested, not an automated audit. A change after
+an intervention does not establish causation. Demo mode hides customer records and disables edits.
+
+Use **Explore** to follow a finding. Unsupported filters pause on the destination and resume
+where supported. Back restores the earlier report within the same session. Targets have their
+own measurement dates; scenario inputs are temporary and do not create evidence.
+
+![Fictional outcomes and targets with dated follow-ups](docs/screenshots/outcomes.png)
 
 ### Usage
 
-Copilot use over time, by app, department and person.
+Copilot use over time, by app, department and person. A conversation spanning two months
+can appear in both monthly breakdowns. Use the distinct period total rather than adding those counts.
 
 ![The Usage page](docs/screenshots/usage.png)
 
 ### Where it's used
 
 Which Copilot apps the work actually happens in — Word, Excel, Teams, Outlook, Copilot Chat and the rest.
+Recorded app totals remain visible even when the chat type is unknown.
 
 ![The Where it's used page](docs/screenshots/where-used.png)
 
+### Source comparison
+
+Filter by host to distinguish recorded audit events from prompts. An event alone does not prove
+that a prompt was sent. Missing or conflicting app evidence is not filled in by guessing.
+
+![Source comparison in the fictional tenant](docs/screenshots/source-comparison.png)
+
 ### Leaderboards
 
-The people and teams getting the most out of Copilot, and the ones to learn from.
+Compare recorded activity and identify possible coaching partners. Volume is not a measure of work quality.
 
 ![The Leaderboards page](docs/screenshots/leaderboards.png)
 
@@ -96,13 +133,20 @@ When Copilot is used across the week, how departments compare, and which use cas
 
 Licensed people who have not started. Coaching pairs is a separate report for finding a colleague who can help.
 
-![The Laggards and pairs page](docs/screenshots/laggards-and-pairs.png)
+![Licensed people with no recorded activity](docs/screenshots/laggards-and-pairs.png)
 
-### Prompt quality
+### Coaching pairs
 
-How well people brief Copilot, scored against seven levers, with the weakest lever named.
+Review suggestions before introducing colleagues. Consider whether their roles and working patterns match.
 
-![The Prompt quality page](docs/screenshots/prompt-quality.png)
+![Suggested coaching pairs](docs/screenshots/coaching-pairs.png)
+
+### Effectiveness
+
+Explore the weakest parts of scored instructions and compare illustrative coaching examples.
+Prompt scores do not establish task completion, quality of the answer or time saved.
+
+![Effectiveness and coaching opportunities](docs/screenshots/prompt-quality.png)
 
 ### Frustrated prompts
 
@@ -366,6 +410,12 @@ docker compose up -d
 data → Load demo data**. That fills the app with a fictional organisation, Strant Heavy Industries,
 with fictional people and departments using the supported Copilot apps. **Clear demo data** removes it again;
 neither button touches real data or credentials.
+
+Start in **Adoption & engagement** with no dates selected to see the latest four weeks against
+the previous four. Compare **All Copilot apps** with **Cowork only** in **Value & ROI**. Then
+open **Outcomes & targets** and expand Finance’s earlier follow-up to see how the recorded
+business measure changed. The demo has 90 days of licence history and read-only fictional
+targets. None of the illustrative amounts are your organisation’s results.
 
 ## First-run checklist
 

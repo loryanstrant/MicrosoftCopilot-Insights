@@ -7,7 +7,8 @@ import ExportButton from "../components/ExportButton";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import MultiSelect, { type Option } from "../components/MultiSelect";
-import { metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
+import { ReportLink } from "../filters/ReportNavigation";
 import { fmtDate, num1, sharePct } from "../lib/format";
 
 type Grouping = CoachingPairs["group_by"];
@@ -26,12 +27,12 @@ interface PairFilterChoices {
 
 export default function CoachingPairsPage() {
   const filters = useFilters();
-  const [groupBy, setGroupBy] = useState<Grouping>("department");
-  const [metric, setMetric] = useState<Measure>("prompts");
-  const [offices, setOffices] = useState<string[]>([]);
-  const [chatTypes, setChatTypes] = useState<string[]>([]);
-  const [find, setFind] = useState("");
-  const [search, setSearch] = useState("");
+  const [groupBy, setGroupBy] = useReportState<Grouping>("group", "department");
+  const [metric, setMetric] = useReportState<Measure>("metric", "prompts");
+  const { offices = [] } = filters;
+  const [chatTypes, setChatTypes] = useReportState<string[]>("pairChatTypes", []);
+  const [find, setFind] = useReportState("find", "");
+  const [search, setSearch] = useState(find.trim());
   const [choices, setChoices] = useState<PairFilterChoices>();
   const [choicesFailed, setChoicesFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -40,8 +41,7 @@ export default function CoachingPairsPage() {
   const params = new URLSearchParams(metricsQuery(filters));
   params.set("group_by", groupBy);
   params.set("metric", metric);
-  offices.forEach((o) => params.append("office", o));
-  chatTypes.forEach((t) => params.append("chat_type", t));
+  chatTypes.forEach(value => params.append("chat_type", value));
   if (search) params.set("find_user", search);
   const query = `?${params}`;
   const key = `${retry}:${query}`;
@@ -93,8 +93,8 @@ export default function CoachingPairsPage() {
 
       <FilterBar
         afterDates={<AdoptionControls measure={metric} onMeasure={setMetric} />}
-        extraActiveCount={offices.length + chatTypes.length + Number(Boolean(find.trim()))}
-        onResetExtra={() => { setOffices([]); setChatTypes([]); setFind(""); setSearch(""); }}
+        extraActiveCount={chatTypes.length + Number(Boolean(find.trim()))}
+        onResetExtra={() => { setChatTypes([]); setFind(""); setSearch(""); }}
         extraFilters={(
           <>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -103,14 +103,14 @@ export default function CoachingPairsPage() {
                 onChange={(e) => setFind(e.target.value)} className="input mt-1 h-[38px] w-44 block" />
             </label>
             {!!choices?.offices.length && <MultiSelect label="Office" allLabel="All offices"
-              options={choices.offices.map((o) => ({ value: o, label: o }))} selected={offices} onChange={setOffices} />}
-            {!!choices?.chat_types.length && <MultiSelect label="Chat type" allLabel="All chat types"
+              options={choices.offices.map((o) => ({ value: o, label: o }))} selected={offices} onChange={offices => filters.set({ offices })} />}
+            {!!choices?.chat_types.length && <MultiSelect label="Conversation type" allLabel="All conversation types"
               options={choices.chat_types} selected={chatTypes} onChange={setChatTypes} />}
           </>
         )}
       />
       {choicesFailed && <div className="card flex items-center gap-3 p-3 text-sm" role="status">
-        <span>○ Office and Chat type choices did not load.</span>
+        <span>○ Office and conversation type choices did not load.</span>
         <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={() => setRetry((n) => n + 1)}>Try again</button>
       </div>}
 
@@ -136,10 +136,11 @@ export default function CoachingPairsPage() {
         <strong>For adoption, not performance management.</strong> Use these suggestions to make introductions. Low use is not a judgement about anyone’s work.
       </p>
 
-      {pairs === undefined ? (
+      {search && pairs && <p className="muted break-words text-sm">The name search narrows suggested pairs only. Headline and group figures still cover the full selection.</p>}
+      {pairs === undefined || find.trim() !== search ? (
         <div className="card muted p-6 text-sm" role="status">◐ Loading coaching pairs…</div>
       ) : pairs === null ? (
-        <div className="card flex items-center gap-3 p-5 text-sm" role="alert">
+        <div className="card flex flex-wrap items-center gap-3 p-5 text-sm" role="alert">
           <span>○ Coaching pairs did not load.</span>
           <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={() => setRetry((n) => n + 1)}>Try again</button>
         </div>
@@ -151,7 +152,6 @@ export default function CoachingPairsPage() {
         </div>
       ) : (
         <div className="space-y-5" aria-label="Suggested coaching pairs">
-          {search && <p className="muted text-sm">Showing pairs that match “{search}”. Team and headline figures still describe the full selection.</p>}
           {groups.map((g) => <TeamCard key={g.group_id} group={g} metric={pairs.metric} label={grouping.label} />)}
         </div>
       )}
@@ -177,13 +177,13 @@ function TeamCard({ group, metric, label }: { group: Group; metric: Measure; lab
       <ul className="divide-y divide-slate-100 dark:divide-slate-700">
         {group.pairs.map((p) => (
           <li key={p.user_id} className="grid items-center gap-3 px-5 py-3 lg:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)]">
-            <Person leader name={p.coach_name} jobTitle={p.coach_job_title} department={p.coach_department}
+            <Person leader id={p.coach_user_id} name={p.coach_name} jobTitle={p.coach_job_title} department={p.coach_department}
               count={metric === "prompts" ? p.coach_prompts : p.coach_conversations} metric={metric} lastUsed={p.coach_last_used_at} />
             <div className="flex flex-col items-center gap-1 text-center">
               <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">could coach</span>
               <span className="muted text-xs tabular-nums">{p.gap.toLocaleString()} {metric} apart</span>
             </div>
-            <Person name={p.name} jobTitle={p.job_title} department={p.department}
+            <Person id={p.user_id} name={p.name} jobTitle={p.job_title} department={p.department}
               count={p[metric]} metric={metric} lastUsed={p.last_used_at} />
           </li>
         ))}
@@ -196,7 +196,8 @@ function TeamStat({ label, value }: { label: string; value: string }) {
   return <div><dt className="muted text-xs">{label}</dt><dd className="text-sm font-semibold tabular-nums">{value}</dd></div>;
 }
 
-function Person({ leader = false, name, jobTitle, department, count, metric, lastUsed }: {
+function Person({ leader = false, id, name, jobTitle, department, count, metric, lastUsed }: {
+  id: string;
   leader?: boolean;
   name: string;
   jobTitle: string | null;
@@ -213,6 +214,7 @@ function Person({ leader = false, name, jobTitle, department, count, metric, las
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="break-words text-sm font-semibold">{name}</p>
+          {count > 0 && <ReportLink to="/people-coaching" person={id}>Coaching · all dates and apps</ReportLink>}
           <p className="muted break-words text-xs">{details}</p>
         </div>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${leader

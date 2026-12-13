@@ -44,7 +44,6 @@ PUBLIC_OVERLAYS = {
 # The supporting images use the same upstream entry points, with narrow security rebuilds.
 SUPPORTING_RECIPES = {
     "postgres": "release/images/postgres.Dockerfile",
-    "caddy": "release/images/caddy.Dockerfile",
 }
 
 
@@ -196,8 +195,8 @@ def reuse_images(bundle: Path, stage: Path, *, public_source_sha256: str | None 
            or p == "docs/research/references.json" for p in changed):
         raise RuntimeError("Image bundle runtime source differs from HEAD; rebuild the images.")
     images = metadata["images"]
-    if set(images) != {"api", "worker", "postgres", "caddy"}:
-        raise RuntimeError("Image bundle must contain exactly api, worker, postgres and caddy.")
+    if set(images) != {"api", "worker", "postgres"}:
+        raise RuntimeError("Image bundle must contain exactly api, worker and postgres.")
     version = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', (ROOT / "shared/version.py").read_text())[1]
     result = {}
     for target, image in images.items():
@@ -319,6 +318,7 @@ def first_read_guidance(public_preview: bool) -> str:
             "Current source snapshot only: no Git history or docs/video media/code.\n"
             "Read release.json for scan and validation status. Installation validation starts as not_run.\n"
             "This builder does not publish, grant publication approval or provide security certification.\n"
+            "Configure your own HTTPS reverse proxy; no proxy or certificates are supplied.\n"
             "Cross-version upgrades are unverified; same-version update tests do not qualify them.\n"
             "Known large-tenant performance failures remain; see source/docs/scale-results.md.\n")
 

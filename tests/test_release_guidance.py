@@ -63,14 +63,14 @@ def test_runtime_risk_guidance_keeps_findings_and_conditions_explicit():
 def test_preview_guides_preserve_distribution_and_validation_limits():
     for path in sorted((ROOT / 'docs/install').glob('[0-9][0-9]-*.md')):
         guide = path.read_text()
-        for phrase in ('0.x public preview (0.1.1)', 'Linux/amd64', 'prerelease, not stable',
+        for phrase in ('0.x public preview (0.1.2)', 'Linux/amd64', 'prerelease, not stable',
                        'Windows/Azure installation remains unverified', 'cross-version',
                        'large-tenant performance is not qualified'):
             assert phrase in guide, (path, phrase)
         assert 'No public package is available yet' not in guide
     readme = text('README.md')
     assert 'Private preview preparation' not in readme
-    for phrase in ('public preview candidate (0.1.1)', 'not a stable release', 'cross-version',
+    for phrase in ('public preview candidate (0.1.2)', 'not a stable release', 'cross-version',
                    'no video', 'GHCR delivery'):
         assert phrase in readme
     for name in ('release/README.md', 'release/publish.md'):
@@ -140,3 +140,26 @@ def test_public_copilot_instructions_use_only_included_guidance():
     assert 'docs/build-plan.md' not in guide
     assert 'developer guidance' in guide
     assert 'Retain user prompts only' in guide
+
+
+def test_release_version_declarations_agree_without_dependency_changes():
+    import json
+    import tomllib
+    from shared.version import APP_VERSION
+    assert APP_VERSION == "0.1.2"
+    assert tomllib.loads(text("pyproject.toml"))["project"]["version"] == APP_VERSION
+    frontend = json.loads(text("frontend/package.json"))
+    lock = json.loads(text("frontend/package-lock.json"))
+    assert frontend["version"] == lock["version"] == lock["packages"][""]["version"] == APP_VERSION
+    for component, version in frontend["dependencies"].items():
+        assert lock["packages"][""]["dependencies"][component] == version
+
+
+def test_proxy_free_preview_keeps_historical_delivery_distinct():
+    for path in ("release/README.md", "release/publish.md", "release/ghcr.md",
+                 "release/public/README.md", "release/public/publish.md"):
+        guide = text(path)
+        assert "0.1.2" in guide and "0.1.1" in guide
+        assert "historical" in guide
+    assert "0.1.2 - Proxy-free" in text("release/public/CHANGELOG.md")
+    assert "0.1.1 - First public-preview" in text("release/public/CHANGELOG.md")

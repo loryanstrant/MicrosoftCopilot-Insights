@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReportLink } from "../filters/ReportNavigation";
 import {
   Area,
   CartesianGrid,
@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
 import type { LicenceReport } from "../api/types";
 import ChartCard from "../components/ChartCard";
 import ChartTooltip from "../components/ChartTooltip";
@@ -21,7 +21,7 @@ import EmptyState from "../components/EmptyState";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import TableCard from "../components/TableCard";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters } from "../filters/FiltersContext";
 import { fmtDate, sharePct } from "../lib/format";
 
 type Subscription = LicenceReport["subscriptions"][number];
@@ -123,28 +123,8 @@ const subscriptionColumns: Column<Subscription>[] = [
 
 export default function LicencesPage() {
   const filters = useFilters();
-  const [report, setReport] = useState<LicenceReport | null>(null);
-  const [loaded, setLoaded] = useState(false);
-
   const base = metricsQuery(filters);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const r = await api<LicenceReport>(`/metrics/licences${base}`);
-        if (active) setReport(r);
-      } catch {
-        /* the empty state covers it */
-      } finally {
-        if (active) setLoaded(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
+  const { data: report, status } = useSpecialistReport<LicenceReport>(`/metrics/licences${base}`, "licences");
 
   const s = report?.summary;
   const history = report?.history ?? [];
@@ -171,13 +151,13 @@ export default function LicencesPage() {
         Microsoft reports seats for the whole tenant, so there is no way to show a
         department&rsquo;s or one person&rsquo;s share of them — choosing a person, a
         department, a manager, a country, a task type or an app changes nothing on this page.
-        To see who is holding a licence, use <span className="font-medium">Tenant users</span>;
-        to see who is holding one and not using it, use{" "}
-        <span className="font-medium">Laggards</span>.
+        <ReportLink to="/users">Check current licence holders</ReportLink> or{" "}
+        <ReportLink to="/laggards">review holders without activity in the selection</ReportLink>.
       </div>
 
+      {status}
       <EmptyState
-        show={loaded && !hasHistoryAtAll}
+        show={!!report && !hasHistoryAtAll}
         what="Copilot subscriptions"
       />
 
@@ -186,16 +166,17 @@ export default function LicencesPage() {
           and handed-out would read 0 while licence holders — a snapshot, not a
           time series — would read its real figure, and the three together
           would not reconcile. */}
-      {loaded && hasHistoryAtAll && !hasData && (
+      {hasHistoryAtAll && !hasData && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
           <span aria-hidden>○</span>{" "}
           <span className="font-semibold">Nothing was collected in these dates.</span> The
           record runs from {fmtDate(s?.history_from)}
           {s?.history_to ? ` to ${fmtDate(s.history_to)}` : ""} — widen the dates to see it.
+          <button type="button" className="btn-secondary ml-2" onClick={() => filters.set({ dateFrom: "", dateTo: "" })}>Show all dates</button>
         </div>
       )}
 
-      {hasData && (
+      {hasData && <>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           label="Seats you pay for"
@@ -206,7 +187,7 @@ export default function LicencesPage() {
           // under a spare count of 109 read as a claim about spare seats.
           hint={
             s?.as_at
-              ? `As at ${fmtDate(s.as_at)} · ${shortMovement(s.seats_change)}`
+              ? `As at ${fmtDate(s.as_at)} · ${s.days_recorded > 1 ? shortMovement(s.seats_change) : "One reading"}`
               : undefined
           }
         />
@@ -252,8 +233,6 @@ export default function LicencesPage() {
           }
         />
       </div>
-      )}
-
       <ChartCard
         title="Seats over time"
         info="Seats paid for, with the handed-out figure filled underneath. Only days that were actually collected are drawn — a day collection did not run is left out rather than plotted as zero, because a zero would draw a cliff into the middle of a flat line."
@@ -263,11 +242,9 @@ export default function LicencesPage() {
             : "Nothing collected in these dates"
         }
       >
-        {!hasData ? (
+        {history.length === 1 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {hasHistoryAtAll
-              ? "Nothing was collected in the dates you chose."
-              : "No subscription counts collected yet."}
+            Only one day was recorded. Widen the dates to look for a trend.
           </p>
         ) : (
           // ComposedChart, not AreaChart: AreaChart only renders Area children,
@@ -325,7 +302,7 @@ export default function LicencesPage() {
           <p>
             <span aria-hidden>●</span> {s.days_recorded.toLocaleString()}{" "}
             {s.days_recorded === 1 ? "day was" : "days were"} collected in these dates.{" "}
-            {movement(s.assigned_change, "seats handed out")}
+            {s.days_recorded > 1 ? movement(s.assigned_change, "seats handed out") : "A second reading is needed to compare assignments."}
           </p>
           {s.days_missing > 0 && (
             <p>
@@ -455,6 +432,7 @@ export default function LicencesPage() {
           emptyMessage="Nothing collected in these dates."
         />
       </TableCard>
+      </>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # 9 If something goes wrong
 
-> **0.x public preview (0.1.1):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.1` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 The setup menu stops with **X** and a message. If a log is needed, review and redact the log before sharing: errors can contain sensitive configuration or content. Never share keys, tokens, prompt wording or an unreviewed full log.
 
@@ -9,10 +9,10 @@ The setup menu stops with **X** and a message. If a log is needed, review and re
 | **Docker isn't installed** / **isn't running** | Start Docker Desktop or Rancher Desktop and wait until it is running, or ask IT to install Docker (checklist item 4). |
 | **Docker is set to Windows containers** | Right-click the Docker icon by the clock and choose **Switch to Linux containers**. |
 | **The package is incomplete** / **doesn't match its checksum** | Download the zip again and use **Extract All** to extract the whole of it. |
-| **No free network ports** | Another program is using the web ports. Ask IT which one, and stop it or use another server. |
+| **No free network ports** | Another program is using the selected private API port. Choose an unused API_PORT with your IT team. |
 | **Windows protected your PC** when opening CopilotInsights.cmd | Choose **More info**, then **Run anyway**. If your organisation blocks it, ask IT to allow it. |
-| The browser says the connection isn't private | Expected until IT supplies a certificate (section 8). Choose **Advanced**, then **Continue**. |
-| The dashboard address doesn't open from other PCs | IT needs to point the DNS name at the server and allow port 443 to it. |
+| The browser says the connection isn't private | Stop. Ask IT to fix the trusted certificate, name and chain on your own reverse proxy. Do not bypass the warning. |
+| The dashboard address doesn't open from other PCs | IT needs to point DNS at the reverse proxy, allow HTTPS there, and restrict API backend access to the proxy. |
 | **Signing in to Azure did not complete** | Run the step again and finish signing in in the Microsoft window (it may be behind other windows). |
 | **This account has no Azure subscriptions** | The Azure administrator needs Owner, or Contributor plus Role Based Access Control Administrator, on a subscription. |
 | **AuthorizationFailed** on `roleAssignments/write` during the Azure install | The account has Contributor only. Add Role Based Access Control Administrator (or use an Owner), activate it in PIM if needed, and run option 2 again. See section 3 |

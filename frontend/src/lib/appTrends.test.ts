@@ -11,6 +11,18 @@ const coverage = (month: string, state: "complete" | "unverified", selection_par
 });
 const word = (month: string, prompts: number) => ({ month, app_name: "Word", prompts, conversations: 1 });
 
+test("a conversation spanning two months counts once for the selection", () => {
+  const report = {
+    rows: [word("2026-01", 2), word("2026-02", 3)],
+    apps: [{ app_name: "Word", prompts: 5, conversations: 1 }],
+    monthly_coverage: [coverage("2026-01", "complete"), coverage("2026-02", "complete")],
+  };
+  const [panel] = appTrendPanels(report, "conversations", "usage");
+  assert.equal(panel.total, 1);
+  assert.deepEqual(panel.points.map(p => p.conversations), [1, 1]);
+  assert.equal(appTrendPanels(report, "prompts", "usage")[0].total, 5);
+});
+
 test("friendly app names set the display order without changing the app values or totals", () => {
   assert.equal(copilotAppName("copilotcode"), "Copilot Code");
   assert.equal(copilotAppName("OfficeCopilotNotebook"), "Copilot Workspaces");

@@ -1,4 +1,4 @@
-"""Publish only the already accepted 0.1.1 public image set; never build images."""
+"""Publish only the accepted proxy-free 0.1.2 image bytes; never rebuild or publish a proxy."""
 from __future__ import annotations
 
 import argparse
@@ -16,16 +16,15 @@ import urllib.request
 import zipfile
 
 REPOSITORY = "loryanstrant/MicrosoftCopilot-Insights"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 ZIP_NAME = f"CopilotInsights-{VERSION}.zip"
-ZIP_SHA256 = "34590c94edd3908714a7e611e7dd40e22893b09760980b0ee3f097f356ad7aed"
-SOURCE_COMMIT = "c144f829747a3fb66bbccfb50a029d387555cd46"
-PUBLIC_TREE = "f029301d81a5d6967c60efcaa4d474450a410ec70049f17635b3161b47425512"
+ZIP_SHA256 = "5e39b65dcc8121f1f133d61146e2007a97d6e35012870c0f351cc0d3cc1ea04f"
+SOURCE_COMMIT = "3ee595e056cefa33699aa1090677eb27505916cc"
+PUBLIC_TREE = "eeb11a8e9431be130de6d293a1fcd4cc0183b1703e05e0683e21005718ad6093"
 CONFIGS = {
-    "api": "7292e585ddcb998184865408f467d88e0eac0dc37b1a758254e7236ecbb153f6",
-    "worker": "7b25b717fd358da0040ca9a5a822b71864d3a1e4da4287434c63ba19eb010a2f",
-    "caddy": "c7c3144236ddd5888f05157a51a14e09d878a81138c72645fcf1103cde8ba7b6",
-    "postgres": "8cacbb2ff6f4a280b4cc1d65ad141582333ec0fb8eae8e6deb2a0f543fb899fb",
+    "api": "19f46aac40cd2298e3bb2de241d725b2a7600bed58372313f90f2a5d75226f84",
+    "worker": "f8a7f513b361da3a2d36b523cbb394245714c7040010ae4e59fd4ccae22c5457",
+    "postgres": "f0656c700fabb7d28d826aab73e5014c8c0dc3eedec638136a7275def3f43d52",
 }
 ACCEPT = ", ".join(("application/vnd.oci.image.manifest.v1+json",
                     "application/vnd.docker.distribution.manifest.v2+json"))
@@ -92,9 +91,11 @@ def validate_package(package: Path, destination: Path) -> dict:
                 "Only the accepted clean public preview can be published")
         require(manifest["source_distribution"]["tree_sha256"] == PUBLIC_TREE,
                 "Public source identity mismatch")
-        require(set(manifest["images"]) == set(CONFIGS), "Unexpected component set")
+        require(set(manifest["images"]) == set(CONFIGS),
+                "Unexpected component set")
         result = {}
-        for component, entry in manifest["images"].items():
+        for component in CONFIGS:
+            entry = manifest["images"][component]
             require(entry["ref"] == f"copilot-insights/{component}:{VERSION}", "Unexpected image ref")
             require(entry["file"] == f"images/{component}.tar", "Unexpected archive path")
             require(entry["platform"] == "linux/amd64", "Unexpected platform")
@@ -203,6 +204,7 @@ def push_image(component: str, image: dict, token: str) -> None:
 
 def publish(images: dict) -> dict:
     require_workflow()
+    require(set(images) <= set(CONFIGS), "Refusing publication of a retired or unknown component")
     credential = os.environ["GH_TOKEN"]
     actor = os.environ["GITHUB_ACTOR"]
     # Check every destination before pushing any image. Any non-404 error stops publication.
@@ -237,7 +239,7 @@ def main() -> None:
             with urllib.request.urlopen(url, timeout=120) as source, package.open("xb") as output:
                 shutil.copyfileobj(source, output)
         images = validate_package(package, scratch)
-        print("All four accepted public images validated; no image rebuild performed.")
+        print("All three accepted proxy-free images validated; no image rebuild performed.")
         if args.check_only:
             return
         receipt = publish(images)

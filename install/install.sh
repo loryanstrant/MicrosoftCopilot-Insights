@@ -24,7 +24,7 @@ confirm() { local q="$1" d="${2:-y}" a; while true; do read -r -p "   $q ($([ "$
 
 # release.json is simple enough to read with grep, so neither python nor jq is needed.
 release_value() { grep -o "\"$1\": *\"[^\"]*\"" "$PACKAGE_ROOT/release.json" | head -1 | sed 's/.*: *"\(.*\)"/\1/'; }
-image_field() { # image_field <api|worker|postgres|caddy> <file|ref>
+image_field() { # image_field <api|worker|postgres> <file|ref>
   tr -d '\n' < "$PACKAGE_ROOT/release.json" | grep -o "\"$1\": *{[^}]*}" | grep -o "\"$2\": *\"[^\"]*\"" | sed 's/.*: *"\(.*\)"/\1/'
 }
 
@@ -101,6 +101,32 @@ read_env() {
 set_env() { [[ -v "ENV[$1]" ]] || ENV_KEYS+=("$1"); ENV[$1]="$2"; }
 unset_env() { unset "ENV[$1]"; local n=(); for k in "${ENV_KEYS[@]}"; do [ "$k" != "$1" ] && n+=("$k"); done; ENV_KEYS=("${n[@]}"); }
 
+# Only an HTTPS origin is accepted: public routing and certificates belong to IT.
+valid_public_url() {
+  [[ "$1" =~ ^https://([a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?)(:([0-9]{1,5}))?$ ]] || return 1
+  local port="${BASH_REMATCH[4]:-443}"
+  (( 10#$port >= 1 && 10#$port <= 65535 ))
+}
+valid_bind_address() {
+  local a b c d part
+  [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+  IFS=. read -r a b c d <<< "$1"
+  for part in "$a" "$b" "$c" "$d"; do [[ "$part" =~ ^(0|[1-9][0-9]{0,2})$ ]] && (( 10#$part <= 255 )) || return 1; done
+  (( 10#$a == 127 || 10#$a == 10 || (10#$a == 172 && 10#$b >= 16 && 10#$b <= 31) || (10#$a == 192 && 10#$b == 168) ))
+}
+validate_proxy_settings() {
+  valid_public_url "${ENV[PUBLIC_BASE_URL]:-}" || fail "PUBLIC_BASE_URL must be an HTTPS origin, for example https://insights.strantheavy.example (no path, query or user information)."
+  valid_bind_address "${ENV[API_BIND_ADDRESS]:-}" || fail "API_BIND_ADDRESS must be a loopback or private IPv4 address, never 0.0.0.0 or a public address."
+  local port="${ENV[API_PORT]:-}" hops="${ENV[TRUSTED_PROXY_HOPS]:-}"
+  [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || fail "API_PORT must be between 1 and 65535."
+  [[ "$hops" =~ ^[0-5]$ ]] || fail "TRUSTED_PROXY_HOPS must be between 0 and 5."
+}
+refuse_legacy_proxy() {
+  if [[ -v 'ENV[CADDY_IMAGE]' ]] || { [ -f "$INSTALL_DIR/compose.yaml" ] && grep -Eq '^  (proxy|caddy):' "$INSTALL_DIR/compose.yaml"; }; then
+    fail "This installation uses a legacy bundled proxy. Nothing has been changed. Arrange your own HTTPS reverse proxy and follow docs/install/02-install-with-docker.md before updating. Keep database data and encryption keys."
+  fi
+}
+
 write_manage_script() {
   cat > "$INSTALL_DIR/copilot-insights" <<'SH'
 #!/usr/bin/env bash
@@ -130,62 +156,37 @@ SH
 install_or_update() {
   require_root "$@"
   bold ""; bold "  $APP_NAME - version $(release_value version)"
-  check_docker
   local version; version="$(release_value version)"
   INSTALL_DIR="$(ask "Folder for Copilot Insights" "$INSTALL_DIR")"
   local env_file="$INSTALL_DIR/.env" update=false admin_pw=""
   if [ -f "$env_file" ]; then
     read_env "$env_file"
+    refuse_legacy_proxy
     confirm "Copilot Insights ${ENV[APP_VERSION]:-} is installed here. Update it to $version? Data and settings are kept." y || exit 0
     update=true
   fi
-  mkdir -p "$INSTALL_DIR/certificates"
-  check_package
-
-  step "Loading the software into Docker (this can take a few minutes)"
-  for n in api worker postgres caddy; do docker load -i "$PACKAGE_ROOT/$(image_field "$n" file)" >/dev/null; ok "Loaded $(image_field "$n" ref)"; done
+  if ! $update; then
+    declare -gA ENV; ENV_KEYS=()
+    refuse_legacy_proxy
+  fi
 
   if $update; then
     set_env APP_VERSION "$version"
     set_env POSTGRES_IMAGE "$(image_field postgres ref)"
-    set_env CADDY_IMAGE "$(image_field caddy ref)"
   else
     declare -gA ENV; ENV_KEYS=()
-    step "Choosing the address"
-    info "People will open Copilot Insights in their browser at this address. It must be a name"
-    info "of this server that other computers can reach (IT can add a friendlier name later)."
-    local site; site="$(ask "Address" "$(hostname -f 2>/dev/null || hostname)")"
-    site="${site#http://}"; site="${site#https://}"; site="${site%%/*}"; site="${site,,}"
-    local https="" http=""
-    for p in 443 8443 9443; do port_free "$p" && { https="$p"; break; }; done
-    for p in 80 8080 8081; do port_free "$p" && { http="$p"; break; }; done
-    [ -n "$https" ] && [ -n "$http" ] || fail "No free network ports were found (tried 443/8443/9443 and 80/8080/8081)."
-    [ "$https" = 443 ] || warn "Port 443 is in use, so Copilot Insights will use port $https."
-    local suffix=""; [ "$https" = 443 ] || suffix=":$https"
-    local url="https://$site$suffix"
-
-    step "Choosing the certificate"
-    info "Browsers need a certificate to trust the address. Without one from your IT team, Cowork"
-    info "Insights makes its own: it works, but browsers show a warning until IT replaces it."
-    local tls="tls internal"
-    if confirm "Has your IT team given you a certificate (a .crt and a .key file) for this address?" n; then
-      local crt key; crt="$(ask "Full path of the .crt (or .pem) file")"; key="$(ask "Full path of the .key file")"
-      [ -f "$crt" ] && [ -f "$key" ] || fail "One of those files was not found. Check the paths and run the installer again."
-      install -m 644 "$crt" "$INSTALL_DIR/certificates/certificate.crt"
-      install -m 600 "$key" "$INSTALL_DIR/certificates/certificate.key"
-      tls="tls /certificates/certificate.crt /certificates/certificate.key"
-    fi
-    sed -e "s|__SITE__|$site|g" -e "s|__HTTPS_SUFFIX__|$suffix|g" -e "s|__TLS__|$tls|g" \
-      "$PACKAGE_ROOT/install/docker/Caddyfile.template" > "$INSTALL_DIR/Caddyfile"
+    step "Choosing the reverse-proxy connection"
+    info "Your IT team must configure the HTTPS reverse proxy and certificate separately."
+    local url; url="$(ask "Public HTTPS address (for example https://insights.strantheavy.example)")"; url="${url%/}"
+    set_env PUBLIC_BASE_URL "$url"
+    set_env API_BIND_ADDRESS "$(ask "Private API bind address (restrict access to your proxy)" "127.0.0.1")"
+    set_env API_PORT "$(ask "API port" "8005")"
+    set_env TRUSTED_PROXY_HOPS "$(ask "Trusted forwarding proxies (0-5)" "1")"
 
     step "Creating passwords and keys"
     admin_pw="$(admin_password)"
     set_env APP_VERSION "$version"
     set_env POSTGRES_IMAGE "$(image_field postgres ref)"
-    set_env CADDY_IMAGE "$(image_field caddy ref)"
-    set_env HTTPS_PORT "$https"
-    set_env HTTP_PORT "$http"
-    set_env PUBLIC_BASE_URL "$url"
     set_env POSTGRES_PASSWORD "$(strong_password 32)"
     set_env SECRET_KEY "$(random_string 64)"
     set_env FERNET_KEY "$(fernet_key)"
@@ -195,6 +196,12 @@ install_or_update() {
     set_env LOG_LEVEL INFO
     ok "Created strong random passwords and keys."
   fi
+  validate_proxy_settings
+  check_package
+  check_docker
+  mkdir -p "$INSTALL_DIR"
+  step "Loading the software into Docker (this can take a few minutes)"
+  for n in api worker postgres; do docker load -i "$PACKAGE_ROOT/$(image_field "$n" file)" >/dev/null; ok "Loaded $(image_field "$n" ref)"; done
   cp "$PACKAGE_ROOT/install/docker/compose.yaml" "$INSTALL_DIR/compose.yaml"
   write_env "$env_file"
   chmod 700 "$INSTALL_DIR"
@@ -212,8 +219,8 @@ install_or_update() {
   fi
   write_manage_script
   local url="${ENV[PUBLIC_BASE_URL]}"
-  if curl -fsSk --max-time 10 "$url/health" >/dev/null 2>&1; then ok "Copilot Insights is running at $url"
-  else warn "Copilot Insights is running, but $url didn't answer from this server. Check the name resolves on your network."; fi
+  if curl -fsS --max-time 10 "$url/health" >/dev/null 2>&1; then ok "Copilot Insights is running at $url"
+  else warn "Copilot Insights is running, but $url didn't answer from this server. Configure your HTTPS reverse proxy, certificate and DNS before signing in. The API is not a public HTTP endpoint."; fi
 
   if [ -n "$admin_pw" ]; then
     printf '\n   \033[32m------------------------------------------------------------\033[0m\n'

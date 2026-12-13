@@ -1,6 +1,6 @@
 # 1 Before you start
 
-> **0.x public preview (0.1.1):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.1` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 This guide installs **Microsoft Copilot Insights** and connects it to your Microsoft 365
 tenant. Follow the sections in order. Each step says **who** should do it, because some steps need
@@ -80,19 +80,19 @@ Send this list to your IT team before you start. Tick each item when it is done.
 | 1 | **Microsoft Copilot licences** assigned, and Copilot Cowork available, to the people to report on | Everything | ☐ |
 | 2 | **Microsoft Purview auditing** is turned on for the tenant (it is on by default) | Tools, models and approvals | ☐ |
 | 3 | A **Global Administrator** is available for 15 minutes | Section 4 | ☐ |
-| 4 | **Either** a Linux server with Docker Engine installed (or permission for the installer to install it), with ports 443 and 80 free | Section 2 | ☐ |
+| 4 | **Either** a Linux server with Docker Engine installed (or permission for the installer to install it), with a private API endpoint and an implementer-managed HTTPS reverse proxy | Section 2 | ☐ |
 | 5 | **Or** an Azure subscription (or resource group), and an account with **Owner**, or **Contributor plus Role Based Access Control Administrator**, on it. Contributor alone can't finish the install | Section 3 | ☐ |
 | 5b | Optional: someone who can assign **Cost Management Reader** on the subscription(s) Copilot pay-as-you-go bills to | Section 6 | ☐ |
 | 6 | An **Azure subscription for Azure OpenAI** (it can be the same one), with Azure OpenAI available | Section 5 | ☐ |
-| 7 | A **DNS name** for the server (for example `copilotinsights.yourcompany.com`), pointing at it | Section 2 (optional at first) | ☐ |
-| 8 | A **certificate** for that name, as a `.crt` and a `.key` file | Section 2 (optional at first) | ☐ |
+| 7 | A **DNS name** for the HTTPS reverse proxy (for example `insights.strantheavy.example`) | Section 2 (required before sign-in) | ☐ |
+| 8 | A trusted **certificate** for that name, installed and managed on your reverse proxy | Section 2 (required before sign-in) | ☐ |
 | 9 | The server can reach these addresses on port 443: `login.microsoftonline.com`, `graph.microsoft.com`, `management.azure.com`, your Azure OpenAI address (`*.openai.azure.com`) | Collecting data | ☐ |
 | 10 | The computer you install from can reach `aka.ms` and `*.azure.com` (Azure option only) | Section 3 | ☐ |
-| 11 | People who will use the dashboard can reach the server on port 443 | Using it | ☐ |
+| 11 | People can reach the HTTPS reverse proxy; only that proxy can reach the private API port | Using it | ☐ |
 
-Items 7 and 8 can wait: without them, Copilot Insights uses the server's own name and makes its own
-certificate. It works, but browsers show a warning until IT supplies a proper certificate (see
-section 8).
+Items 7 and 8 are prerequisites. The application no longer supplies a reverse proxy
+or creates certificates. See section 2 for the private backend connection and
+migration from the older published package.
 
 ## What is in the package
 

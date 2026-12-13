@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from shared.copilot_apps import APP_NAMES, SAFE_USAGE_APP_NAMES, REPORT_EXCLUDED_APP_SUFFIXES, REPORT_APP_ALIASES, app_class, report_app_name, report_app_sql, usage_app_label
 from shared.researcher import message_app_label, researcher_match
+from shared.prompt_only import NOT_PROMPT
+from shared.usage_facts import HOST_NAMES
 from shared.models import (
     AppConfig, Conversation, ConversationInsight, EntraUser, LicensedUser, Message,
     UsageCandidate, UsageControl, UsagePrompt, UsageRevision, UsageSourceRead, UsageSourceRecord, UsageReportScope,
@@ -367,7 +369,7 @@ async def _source_comparison(session: AsyncSession, f) -> dict:
         .outerjoin(EntraUser, EntraUser.user_id == c.user_id) \
         .outerjoin(Conversation, and_(Conversation.conversation_id == c.thread_id, Conversation.user_id == c.user_id)) \
         .outerjoin(ConversationInsight, ConversationInsight.conversation_id == Conversation.conversation_id) \
-        .where(c.revision == revision, c.kind != "response", or_(c.reason.is_not(None),
+        .where(c.revision == revision, c.kind.not_in(("response", NOT_PROMPT)), or_(c.reason.is_not(None),
             facts.identity.is_(None), facts.valid.is_(False)))
     cfg = await session.get(AppConfig, 1)
     dq = dq.where(c.tenant_id == (cfg.tenant_id if cfg else None))
@@ -381,14 +383,33 @@ async def _source_comparison(session: AsyncSession, f) -> dict:
         dq = dq.where(c.report_at >= datetime.combine(f.date_from, time.min, timezone.utc))
     if f.date_to and f.date_to < date.max:
         dq = dq.where(c.report_at < datetime.combine(f.date_to + timedelta(days=1), time.min, timezone.utc))
-    if f.apps:
-        dq = dq.where(_observed_app().in_([report_app_name(v) for v in f.apps]))
+    # An event without message references has no prompt fact to filter on.
+    # Only use its own recorded, allow-listed host and verified scope.
+    host = case({key: report_app_name(name) for key, name in HOST_NAMES.items()},
+                value=func.lower(c.host))
+    event_host = case((and_(c.source == "audit", c.kind == "event", c.product_scope.is_(True),
+                            c.population_scope.is_(True), c.reason == "messages_not_recorded"), host))
+    by_event = dq.join(UsageSourceRecord, UsageSourceRecord.id == c.record_id).with_only_columns(
+        UsageSourceRecord.source_id, func.min(event_host).label("app")
+    ).where(c.kind == "event").group_by(UsageSourceRecord.source_id).having(
+        func.count(distinct(event_host)) == 1).subquery()
+    host_counts = (await session.execute(select(by_event.c.app, func.count())
+        .group_by(by_event.c.app).order_by(by_event.c.app))).all()
+    app_options = sorted(set(app_options).union(name for name, _ in host_counts))
+    selected_apps = {report_app_name(v) for v in f.apps}
+    event_hosts = [{"app": name, "events": count} for name, count in host_counts
+                   if not selected_apps or name in selected_apps]
+    if selected_apps:
+        matching_events = select(by_event.c.source_id).where(by_event.c.app.in_(selected_apps))
+        dq = dq.where(or_(_observed_app().in_(selected_apps), and_(c.kind == "event",
+            event_host.in_(selected_apps), c.record_id.in_(select(UsageSourceRecord.id).where(
+                UsageSourceRecord.source_id.in_(matching_events))))))
     diagnostics = dq.subquery()
     candidate_key = func.coalesce(diagnostics.c.identity,
         cast(diagnostics.c.record_id, Text) + literal(":") + cast(diagnostics.c.ordinal, Text))
     reasons = [dict(r) for r in (await session.execute(select(diagnostics.c.reason,
         func.count(distinct(case((diagnostics.c.kind != "event", candidate_key)))).label("count")).group_by(diagnostics.c.reason)
-        .order_by(diagnostics.c.reason))).mappings()]
+        .where(diagnostics.c.kind != "event").order_by(diagnostics.c.reason))).mappings()]
     events = select(UsageSourceRecord.source_id).join(diagnostics, diagnostics.c.record_id == UsageSourceRecord.id) \
         .where(diagnostics.c.source == "audit").distinct().subquery()
     unresolved = {"events": int(await session.scalar(select(func.count()).select_from(events)) or 0),
@@ -404,7 +425,7 @@ async def _source_comparison(session: AsyncSession, f) -> dict:
     status = "unavailable" if statuses == {"unavailable"} or not revision else "complete" if statuses == {"complete"} else "partial"
     return {"mode": "active" if state and state.reporting_enabled and state.active_revision == revision else "validation_only",
         "revision": revision, "status": status, "summary": summary, "apps": rows, "app_options": app_options, "coverage": coverage,
-        "report_eligibility_gap": eligibility_gap, "unresolved": unresolved, "notes": [
+        "report_eligibility_gap": eligibility_gap, "unresolved": unresolved, "event_hosts": event_hosts, "notes": [
             "Prompts found in both sources count once. Audit events are not prompt counts.",
             "Prompts with unconfirmed Usage/Where it's used eligibility remain in this comparison, but not those reports until confirmed.",
             "Content availability is separate from permission to read prompt wording.",

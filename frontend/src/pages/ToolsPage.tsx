@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import InfoTip from "../components/InfoTip";
 import {
   Bar,
@@ -9,7 +9,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
+import { ReportLink } from "../filters/ReportNavigation";
 import type { ToolsReport } from "../api/types";
 import ChartCard from "../components/ChartCard";
 import ChartTooltip from "../components/ChartTooltip";
@@ -20,7 +21,7 @@ import EmptyState from "../components/EmptyState";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import { seriesFill } from "../components/chartTheme";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters } from "../filters/FiltersContext";
 import { sharePct } from "../lib/format";
 
 type ToolRow = ToolsReport["tools"][number];
@@ -70,26 +71,9 @@ const approvalColumns: Column<ApprovalRow>[] = [
 
 export default function ToolsPage() {
   const filters = useFilters();
-  const [report, setReport] = useState<ToolsReport | null>(null);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const r = await api<ToolsReport>(`/metrics/tools${metricsQuery(filters)}`);
-        if (active) setReport(r);
-      } catch {
-        /* the empty state covers it */
-      } finally {
-        if (active) setLoaded(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
+  const { data: report, status } = useSpecialistReport<ToolsReport>(
+    `/metrics/tools${metricsQuery(filters)}`, "tools and models",
+  );
 
   const groups = report?.groups ?? [];
   const models = useMemo(
@@ -113,24 +97,33 @@ export default function ToolsPage() {
 
       <FilterBar appScope="cowork" />
 
-      <EmptyState show={loaded && !hasData && filters.activeCount === 0} />
+      {status}
+      <EmptyState show={!!report && !hasData && filters.activeCount === 0} />
+      {report && !hasData && filters.activeCount > 0 && (
+        <p role="status" className="card p-4 text-sm">No Cowork tasks match. Widen the dates or reset the filters.</p>
+      )}
 
       {cov && cov.tasks > 0 && cov.enriched < cov.tasks && (
         <div className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:bg-brand-900/20 dark:text-brand-300">
           <span aria-hidden>◐ </span>
           {cov.enriched.toLocaleString()} of {cov.tasks.toLocaleString()} tasks are matched
-          to the audit log so far ({sharePct(cov.pct)}). Purview can lag activity by up to a
-          day; the rest appear after the next collection.
+          to the audit log ({sharePct(cov.pct)}). {cov.enriched
+            ? "Figures cover only matched tasks."
+            : "Tool, model, file and approval figures are unavailable, not zero."} Purview can lag by up to a day.
         </div>
       )}
 
+      {hasData && <ReportLink to="/conversations" patch={{ apps: ["Cowork"] }}>
+        Inspect Cowork conversations, including unmatched tasks
+      </ReportLink>}
+      {cov && cov.enriched > 0 && <>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
           label="Tool calls" info="Times Cowork used a tool (searching mail, reading files, browsing, and so on), from the Purview audit log."
           value={report?.tool_calls.toLocaleString() ?? "—"}
           hint={
             cov?.enriched
-              ? `${((report?.tool_calls ?? 0) / cov.enriched).toFixed(1)} per task on average`
+              ? `${((report?.tool_calls ?? 0) / cov.enriched).toFixed(1)} per matched task`
               : undefined
           }
         />
@@ -241,7 +234,7 @@ export default function ToolsPage() {
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Approvals<InfoTip>Actions Cowork asked permission for, and how people answered.</InfoTip></h3>
             <p className="text-xs text-slate-400 dark:text-slate-500">
               Actions Cowork had to ask before taking. Many &ldquo;allowed once&rdquo; for the
-              same action means people are clicking through the same prompt repeatedly.
+              same action may warrant a review of how often approval is needed.
             </p>
           </div>
           <DataTable
@@ -273,6 +266,7 @@ export default function ToolsPage() {
           )}
         </ChartCard>
       </div>
+      </>}
     </div>
   );
 }

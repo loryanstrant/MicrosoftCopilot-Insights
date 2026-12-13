@@ -1,6 +1,6 @@
 # 3 Install in Azure
 
-> **0.x public preview (0.1.1):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.1` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 **Who:** the installer, with an Azure administrator who can sign in. Use a Windows PC. Nothing needs
 installing first: the setup menu downloads the Azure tools it needs (about 100 MB, once).

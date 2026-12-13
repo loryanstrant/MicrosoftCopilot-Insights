@@ -13,7 +13,7 @@ Allow 2–3 days end to end, most of it waiting for the first backfill and audit
 
 | Menu option | Who runs it | What it does |
 |---|---|---|
-| 1. Install or update (Docker) | Installer | Checks every package file against `SHA256SUMS.txt`, loads the four images, generates the keys and passwords, writes `.env` (restricted to the installing account), sets up HTTPS (Caddy, with the organisation's certificate or its own), starts everything, removes the admin password from disk once the first administrator exists, and shows the password once |
+| 1. Install or update (Docker) | Installer | Checks every package file against `SHA256SUMS.txt`, loads the three images (API, worker and PostgreSQL), generates the keys and passwords, writes `.env` (restricted to the installing account), records the implementer-managed HTTPS origin and restricted API backend settings, starts everything, removes the admin password from disk once the first administrator exists, and shows the password once |
 | 2. Install or update (Azure) | Azure Owner, or Contributor plus Role Based Access Control Administrator (Contributor alone can't create the template's two role assignments) | Downloads the Azure CLI if needed (no admin rights), registers the resource providers, deploys `azuredeploy.json` (virtual network, private PostgreSQL, Key Vault, private registry), copies the images from the package into the registry with `crane`, deploys the container apps, and waits for `/health` |
 | 3. Connect to Microsoft 365 | Global Administrator | Creates or updates the app registration with the eight Graph permissions and the sign-in redirect URI, grants admin consent, adds a 12-month client secret, creates the *Administrators*, *Organisation view* and *Executive view* groups (names from the settings file, if any), enters it all in Settings through the dashboard's API, tests the connection and starts a 30-day backfill |
 | 4. Connect Azure OpenAI | Azure Owner or Contributor | Creates an Azure OpenAI resource, deploys the first available model of gpt-5.4-mini, gpt-5-mini, gpt-4.1-mini or gpt-4o-mini (regional deployment preferred), enters it in Settings, tests it and starts analysis |
@@ -100,8 +100,8 @@ docker compose up -d
 
 This development stack serves plain HTTP on port 8005 and publishes the database on
 `127.0.0.1:5437` (this machine only); compose refuses to start without `POSTGRES_PASSWORD`. The
-package's Docker bundle (`install/docker`) is the production layout: HTTPS proxy only, no
-published database.
+package's Docker bundle (`install/docker`) publishes only a loopback API backend by default, no
+published database or proxy. The implementer supplies HTTPS and certificates.
 
 ### Production hardening (recommended before go-live)
 
@@ -155,8 +155,9 @@ pages.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | unset (`.env.example` ships `admin` / blank) | Break-glass admin, created only when no app users exist and both are set. The placeholder `change-me` is refused in production |
 | `APP_ENV` | `development` | Set `production` |
 | `LOG_LEVEL` | `INFO` | |
-| `PUBLIC_BASE_URL` | blank | Set behind a proxy that doesn't send `X-Forwarded-*` |
-| `TRUSTED_PROXY_HOPS` | 1 | Proxies in front of the API that append to `X-Forwarded-For` (Container Apps ingress, bundled Caddy: 1). Set 0 if the API is exposed directly. Sign-in throttling uses the address this many entries from the right |
+| `PUBLIC_BASE_URL` | blank | Required HTTPS public origin for the packaged Docker installer |
+| `API_BIND_ADDRESS` / `API_PORT` | `127.0.0.1` / `8005` | Packaged Docker private HTTP backend. A remote proxy needs an explicit private IPv4 bind and proxy-only firewall rules. |
+| `TRUSTED_PROXY_HOPS` | 1 | Proxies in front of the API that append to `X-Forwarded-For` (Container Apps ingress or one implementer-managed proxy: 1). Set 0 if the API is exposed directly. Sign-in throttling uses the address this many entries from the right |
 | `AOAI_ALLOWED_HOST_SUFFIXES` | blank | Extra hostnames (comma-separated) accepted for the Azure OpenAI endpoint, e.g. an API-management gateway or an OpenAI-compatible router. Azure hostnames are always accepted; anything else is rejected. A listed host keeps the path typed into Settings, so a router serving `/v1` is entered as `https://<host>/v1` |
 | `INGEST_CONCURRENCY` | 15 | Users collected in parallel |
 | `DEFAULT_BACKFILL_DAYS` | 30 | Backfill default |

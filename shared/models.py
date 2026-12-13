@@ -31,6 +31,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shared.db import Base
 from shared.copilot_apps import report_app_sql
+# Register the table before create_all, even when API routes load later.
+from shared.outcome_models import TargetRevision as TargetRevision
 from shared.researcher import conversation_app_label
 
 # Portable column types: JSONB/ARRAY on Postgres, plain JSON on SQLite (tests).
@@ -1391,6 +1393,25 @@ class LicensedUser(Base):
     captured_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class LicenseSnapshot(Base):
+    """A completed UTC observation, including genuinely empty assignments."""
+
+    __tablename__ = "license_snapshots"
+    recorded_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LicenseAssignment(Base):
+    """Only the join key and the department seen in that same refresh."""
+
+    __tablename__ = "license_assignments"
+    recorded_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    department: Mapped[str | None] = mapped_column(Text)
 
 
 class LicenseCount(Base):

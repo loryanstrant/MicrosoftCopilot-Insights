@@ -1,30 +1,4 @@
-// The left-hand menu, as data.
-//
-// It used to be a wall of JSX: nine headings and every link written out one
-// after another, which is why nothing could fold them or say which section you
-// were in. Describing the menu once, here, lets the sidebar render it and lets
-// the tests check it.
-//
-// The sections themselves are the ones approved on 17 November 2026
-// (`docs/consolidation.md` → Navigation); only the folding is new. Pages that
-// approval lists but that are not built yet are simply absent rather than shown
-// dead: Quality summary under At a glance is the one still missing. Tasks became
-// Conversations in phase 7b, when the page widened past Cowork. Quality was
-// filled in by phase 7c: Delegation became Prompt quality once the scores behind
-// it covered every Copilot app, and People coaching — the person drawer that
-// used to open over Delegation's people table — became the page the approved
-// navigation always had. Both old addresses redirect (`App.tsx`), because a link
-// in a briefing outlives a rename.
-//
-// Two later additions, both asked for after the first look at the built screens:
-// By app, which the Copilot Usage Reporter had and this did not, and Coaching
-// pairs, which used to share the Laggards page with the people it suggests
-// coaching for. Two different questions, so two screens.
-//
-// Frustrated prompts sits under Quality beside Prompt quality, which is where
-// the approved specification places it (`docs/specs/frustrated-prompts.md`):
-// the findings are about one prompt at a time, like the brief score, and the
-// page lists the conversations behind them.
+// Sidebar and report search share the same permitted destinations.
 
 export interface NavItem {
   to: string;
@@ -34,6 +8,7 @@ export interface NavItem {
 export interface NavSection {
   id: string;
   label: string;
+  heading?: string;
   items: NavItem[];
 }
 
@@ -48,36 +23,26 @@ export interface NavAudience {
 export function navSections(audience: NavAudience): NavSection[] {
   const sections: NavSection[] = [];
 
-  if (audience.hasPersonal) {
-    sections.push({
-      id: "you",
-      label: "You",
-      items: [{ to: "/me", label: "Your coaching" }],
-    });
-  }
-
-  // Organisation links are hidden for people without access — the locked state
-  // is explained once, on the personal page, rather than as a row of dead
-  // links. Executives get the pages that name nobody; the organisation view
-  // gets those and everything else.
+  const primary: NavItem[] = [];
   if (audience.canViewExec) {
-    sections.push({
-      id: "at-a-glance",
-      label: "At a glance",
-      items: [
-        { to: "/briefing", label: "Executive briefing" },
-        { to: "/overview", label: "Overview" },
-        { to: "/adoption", label: "Adoption" },
-        { to: "/cost-summary", label: "Cost summary" },
-      ],
-    });
+    primary.push({ to: "/overview", label: "Overview" },
+      { to: "/adoption", label: "Adoption & engagement" });
+  }
+  if (audience.canViewOrg) primary.push({ to: "/prompt-quality", label: "Effectiveness" });
+  if (audience.canViewExec) primary.push(
+    { to: "/cost-summary", label: "Value & ROI" },
+    { to: "/outcomes", label: "Outcomes & targets" },
+  );
+  if (primary.length) {
+    sections.push({ id: "organisation", label: "Organisation", heading: "Organisation", items: primary });
   }
 
   if (audience.canViewOrg) {
     sections.push(
       {
         id: "adoption",
-        label: "Adoption",
+        label: "Apps & usage",
+        heading: "Explore",
         items: [
           { to: "/usage", label: "Usage" },
           { to: "/where-used", label: "Where it’s used" },
@@ -89,22 +54,9 @@ export function navSections(audience: NavAudience): NavSection[] {
         ],
       },
       {
-        id: "quality",
-        label: "Quality",
-        items: [
-          { to: "/prompt-quality", label: "Prompt quality" },
-          { to: "/frustrated-prompts", label: "Frustrated prompts" },
-          { to: "/people-coaching", label: "People coaching" },
-          { to: "/conversations", label: "Conversations" },
-        ],
-      },
-      {
-        id: "what-its-used-for",
-        label: "What it’s used for",
-        items: [
-          { to: "/use-cases", label: "Use cases" },
-          { to: "/opportunities", label: "Opportunities" },
-        ],
+        id: "licences",
+        label: "Licences",
+        items: [{ to: "/licences", label: "Licences" }],
       },
       {
         id: "cowork",
@@ -115,19 +67,30 @@ export function navSections(audience: NavAudience): NavSection[] {
           { to: "/tools", label: "Tools & models" },
         ],
       },
-      {
-        id: "cost-and-value",
-        label: "Cost & value",
-        items: [
-          { to: "/cost", label: "Cost" },
-          { to: "/licences", label: "Licences" },
-          { to: "/users", label: "Tenant users" },
-        ],
-      },
     );
   }
 
+  const reports: NavItem[] = [];
+  if (audience.canViewExec) reports.push({ to: "/briefing", label: "Executive briefing" });
+  if (audience.canViewOrg) reports.push(
+    { to: "/frustrated-prompts", label: "Frustrated prompts" },
+    { to: "/people-coaching", label: "People coaching" },
+    { to: "/conversations", label: "Conversations" },
+    { to: "/use-cases", label: "Use cases" },
+    { to: "/opportunities", label: "Opportunities" },
+    { to: "/cost", label: "Cost" },
+    { to: "/users", label: "Tenant users" },
+  );
+  if (reports.length) sections.push({ id: "reports", label: "All reports",
+    heading: audience.canViewOrg ? undefined : "Explore", items: reports });
+
+  if (audience.hasPersonal) {
+    sections.push({ id: "you", label: "Personal", heading: "Personal",
+      items: [{ to: "/me", label: "Your coaching" }] });
+  }
   if (audience.isAdmin) {
+    sections.push({ id: "freshness", label: "Data freshness",
+      items: [{ to: "/run-history", label: "Data freshness" }] });
     sections.push({
       id: "administration",
       label: "Administration",
@@ -135,10 +98,9 @@ export function navSections(audience: NavAudience): NavSection[] {
         { to: "/admin-overview", label: "Admin overview" },
         { to: "/settings", label: "Settings" },
         { to: "/backfill", label: "Historical backfill" },
-        { to: "/run-history", label: "Run history" },
-        { to: "/help", label: "Setup guide" },
       ],
     });
+    sections.push({ id: "setup", label: "Setup guide", items: [{ to: "/help", label: "Setup guide" }] });
   }
 
   sections.push({
@@ -148,6 +110,12 @@ export function navSections(audience: NavAudience): NavSection[] {
   });
 
   return sections;
+}
+
+export function searchReports(sections: NavSection[], query: string): NavItem[] {
+  const term = query.trim().toLowerCase().replace(/-/g, " ");
+  return sections.flatMap(({ items }) => items.filter(({ label, to }) =>
+    `${label} ${to.replace(/-/g, " ")}`.toLowerCase().includes(term)));
 }
 
 /**
@@ -164,22 +132,12 @@ export function sectionForPath(sections: NavSection[], pathname: string): string
   return null;
 }
 
-/**
- * The page "/" actually shows, as an address in the menu.
- *
- * The landing page is rendered in place rather than redirected to (`App.tsx` →
- * `landing`), so somebody who has just signed in is looking at, say, their own
- * coaching page while the address bar still says "/". Without this the menu
- * would decide no section was in use and open nothing at all, on the one load
- * that every reader gets. The order has to match `App.tsx`; the setup redirect
- * is not here because it changes the address itself.
- */
+/** Setup takes precedence in App; otherwise prefer the reader's own data. */
 export function landingPath(audience: NavAudience): string {
   if (audience.hasPersonal) return "/me";
-  if (audience.canViewOrg) return "/overview";
-  if (audience.canViewExec) return "/briefing";
+  if (audience.canViewExec) return "/overview";
   if (audience.isAdmin) return "/admin-overview";
-  return "/me";
+  return "/about";
 }
 
 /** Where the open/closed state is kept, next to `cwi_theme`. */

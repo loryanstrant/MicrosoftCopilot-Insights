@@ -16,6 +16,7 @@ from shared.db import Base
 
 # Import models so their tables register on Base.metadata.
 import shared.models  # noqa: F401
+import shared.outcome_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

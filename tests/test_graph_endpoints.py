@@ -53,7 +53,7 @@ async def _addresses(client: GraphClient) -> list[str]:
         seen.append(url)
         # Enough of an answer for each caller to carry on: an audit query id and
         # a status. Nothing here is about the payloads, only the addresses.
-        return {"id": "q1", "status": "succeeded"}
+        return {"id": "q1", "status": "succeeded", "value": []}
 
     client._request = record  # type: ignore[method-assign]
     now = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -136,6 +136,21 @@ async def test_a_trailing_slash_does_not_double_up() -> None:
 
 
 # --- what comes back ------------------------------------------------------
+@pytest.mark.parametrize("payload", [{}, {"value": [], "@odata.nextLink": _SIM + "/users"}])
+async def test_incomplete_assignment_page_is_not_an_empty_snapshot(payload):
+    client = GraphClient(_StubAuth(), graph_base=_SIM)
+
+    async def page(*args, **kwargs):
+        return payload
+
+    client._request = page
+    try:
+        with pytest.raises(GraphError):
+            _ = [u async for u in client.iter_licensed_users(["sku-1"])]
+    finally:
+        await client.aclose()
+
+
 async def test_a_redirect_is_refused_instead_of_read_as_an_empty_answer() -> None:
     """The failure this guards against is a silent one.
 

@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
 import type { Leaderboards } from "../api/types";
 import { Segmented } from "../components/Charts";
 import DataTable from "../components/DataTable";
@@ -9,7 +8,8 @@ import KpiCard from "../components/KpiCard";
 import RankedBars from "../components/RankedBars";
 import TableCard from "../components/TableCard";
 import { GROUP_BAR_LIMIT, PEOPLE_BAR_LIMIT, rankedBarData } from "../components/rankedBarData";
-import { metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
+import { ReportLink } from "../filters/ReportNavigation";
 import { ROLLUP_SUBTITLE, personColumns, rollupColumns } from "../lib/usageColumns";
 
 /** How many rows a board shows. 20 is the server's own default. */
@@ -26,7 +26,15 @@ type BoardReport = Leaderboards & {
 };
 
 const departmentColumns = rollupColumns("department", "Department");
+departmentColumns[0].render = r => r.department === "Unknown" ? r.department :
+  <ReportLink to="/usage" patch={{ departments: [r.department], offices: [], chatTypes: [] }}>{r.department}</ReportLink>;
+const peopleColumns = personColumns.map(column => column.key !== "name" ? column : {
+  ...column, render: (r: Leaderboards["people"][number]) =>
+    <ReportLink to="/conversations" patch={{ users: [r.user_id] }}>{r.name}</ReportLink>,
+});
 const officeColumns = rollupColumns("office", "Office");
+officeColumns[0].render = r => r.office === "No office recorded" ? r.office :
+  <ReportLink to="/usage" patch={{ offices: [r.office], chatTypes: [] }}>{r.office}</ReportLink>;
 const managerColumns = rollupColumns("manager", "Manager");
 
 /** "The 20 busiest of 64 departments", or nothing when a board is whole. */
@@ -42,36 +50,21 @@ function showing(shown: number, total: number, noun: string): string {
 
 export default function LeaderboardsPage() {
   const filters = useFilters();
-  const [result, setResult] = useState<{ query: string; boards: BoardReport | null }>();
-  const [limit, setLimit] = useState(ROW_CHOICES[0]);
-  const [measure, setMeasure] = useState<Measure>("conversations");
+  const [limit, setLimit] = useReportState("limit", ROW_CHOICES[0]);
+  const [measure, setMeasure] = useReportState<Measure>("measure", "conversations");
 
   const base = metricsQuery(filters);
   const query = `${base ? `${base}&` : "?"}limit=${limit}`;
-  const current = result?.query === query ? result : undefined;
-  const boards = current?.boards;
-  const chartStatus = !current ? "loading" : boards ? "ready" : "error";
+  const { data: boards, status } = useSpecialistReport<BoardReport>(
+    `/metrics/leaderboards${query}&chart_rankings=true`, "leaderboards",
+  );
+  const chartStatus = boards === undefined ? "loading" : boards ? "ready" : "error";
   const groupRows = measure === "prompts" ? boards?.by_prompts : boards;
   const groupStatus = chartStatus === "ready" && !groupRows ? "error" : chartStatus;
   const promptStatus = chartStatus === "ready" && !boards?.by_prompts ? "error" : chartStatus;
   const groupMeasure = measure === "prompts" ? "Prompts" : "Conversations";
   const groupScope = `Up to ${GROUP_BAR_LIMIT} groups with activity`;
   const peopleScope = `Up to ${PEOPLE_BAR_LIMIT} people with activity`;
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const r = await api<BoardReport>(`/metrics/leaderboards${query}&chart_rankings=true`);
-        if (active) setResult({ query, boards: r });
-      } catch {
-        if (active) setResult({ query, boards: null });
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [query]);
 
   const t = boards?.totals;
   const hasData = (boards?.people.length ?? 0) > 0 || (t?.departments ?? 0) > 0;
@@ -85,9 +78,8 @@ export default function LeaderboardsPage() {
       <div>
         <h1 className="text-2xl font-bold">Leaderboards</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Who is getting the most out of Copilot — by department, by office, by team and by
-          person. This page counts <span className="font-medium">every</span> Copilot app, the
-          same as Usage.
+          Compare recorded activity in this selection, not productivity or value.
+          Select a department or office for Usage, or a person for their conversations.
         </p>
       </div>
 
@@ -96,9 +88,7 @@ export default function LeaderboardsPage() {
           on it would congratulate the biggest department for being big. */}
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
         <span className="font-semibold">Read the adoption column, not just the ranking.</span>{" "}
-        A department of 200 will out-rank a department of 8 on conversations whatever either
-        does with Copilot, so every row also carries that group&rsquo;s own adoption — the
-        share of its licence holders who used anything — and its conversations per person. A
+        Larger groups can rank higher on volume alone. Compare adoption and conversations per person. A
         team&rsquo;s row is the use of the people who report to that manager, not the
         manager&rsquo;s own.
       </div>
@@ -126,6 +116,7 @@ export default function LeaderboardsPage() {
         </p>
       </div>
 
+      {status ?? <>
       <EmptyState
         show={Boolean(boards) && !hasData && filters.activeCount === 0}
         what="Copilot activity"
@@ -256,7 +247,7 @@ export default function LeaderboardsPage() {
       >
         <DataTable
           rows={boards?.people ?? []}
-          columns={personColumns}
+          columns={peopleColumns}
           getRowKey={(r) => r.user_id}
           initialSort={{ key: "conversations", dir: "desc" }}
           filterable
@@ -277,6 +268,7 @@ export default function LeaderboardsPage() {
           collection in Settings, or widen the slicers above.
         </p>
       )}
+      </>}
     </div>
   );
 }

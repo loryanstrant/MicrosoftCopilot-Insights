@@ -34,10 +34,10 @@ export default function ChartCard({
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
       // scroll-mt clears the sticky "On this page" bar when a link jumps here.
-      className={`card scroll-mt-20 ${flush ? "py-5" : "p-5"} ${className}`}
+      className={`card min-w-0 scroll-mt-20 ${flush ? "py-4" : "p-4"} ${className}`}
     >
-      <div className={`mb-4 flex items-start justify-between gap-4 ${flush ? "px-5" : ""}`}>
-        <div className="min-w-0">
+      <div className={`mb-3 flex flex-wrap items-start justify-between gap-2 ${flush ? "px-4" : ""}`}>
+        <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
           {section ? (
             <h2 id={id ? `${id}-title` : undefined} className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               {title}
@@ -50,12 +50,12 @@ export default function ChartCard({
             </h3>
           )}
           {subtitle && (
-            <p className={section ? "mt-0.5 text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-400 dark:text-slate-500"}>
+            <p className={`mt-0.5 text-slate-600 dark:text-slate-300 ${section ? "text-sm" : "text-xs"}`}>
               {subtitle}
             </p>
           )}
         </div>
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="max-w-full">{action}</div>}
       </div>
       {children}
     </section>

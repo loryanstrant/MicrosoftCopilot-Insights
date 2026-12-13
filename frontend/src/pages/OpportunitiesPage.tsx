@@ -18,6 +18,8 @@ import {
 import { fmtCreditsMoney, fmtDate } from "../lib/format";
 import { useCreditPrice } from "../lib/useCreditPrice";
 import { unavailableNote } from "../lib/promptsOnly";
+import { useReportState } from "../filters/FiltersContext";
+import { ReportNavigation } from "../filters/ReportNavigation";
 
 type Item = OpportunitiesReport["items"][number];
 
@@ -76,7 +78,7 @@ function DecisionControl({ item, onSaved }: { item: Item; onSaved: () => void })
   }
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
-      <label className="text-xs font-medium text-slate-500" htmlFor={`d-${item.use_case_id}`}>
+      <label className="text-xs font-medium muted" htmlFor={`d-${item.use_case_id}`}>
         Decision
       </label>
       <select
@@ -101,7 +103,7 @@ function DecisionControl({ item, onSaved }: { item: Item; onSaved: () => void })
       <button type="button" className="btn-secondary py-1" onClick={save} disabled={busy}>
         {busy ? "◐ Saving…" : "Save"}
       </button>
-      {result && <span role="status" className="text-xs text-slate-500">{result}</span>}
+      {result && <span role="status" className="text-xs muted">{result}</span>}
     </div>
   );
 }
@@ -110,7 +112,7 @@ function OpportunityCard({ item, isAdmin, onSaved }: { item: Item; isAdmin: bool
   const o = item.opportunity;
   const assessed = o?.status === "ok" && o.route;
   return (
-    <li className="card space-y-3 p-5">
+    <li className="card space-y-3 break-words p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{item.name}</div>
@@ -166,8 +168,8 @@ function OpportunityCard({ item, isAdmin, onSaved }: { item: Item; isAdmin: bool
             </p>
           )}
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Effort {LEVEL_LABEL[o.effort ?? "medium"].toLowerCase()} · confidence{" "}
-            {LEVEL_LABEL[o.confidence ?? "medium"].toLowerCase()}
+            Effort {o.effort ? LEVEL_LABEL[o.effort].toLowerCase() : "not assessed"} · confidence{" "}
+            {o.confidence ? LEVEL_LABEL[o.confidence].toLowerCase() : "not assessed"}
             {o.alternative_route && (
               <>
                 {" "}· next best: {ROUTE[o.alternative_route].label}
@@ -197,10 +199,10 @@ function OpportunityCard({ item, isAdmin, onSaved }: { item: Item; isAdmin: bool
 export default function OpportunitiesPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [report, setReport] = useState<OpportunitiesReport | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [showDismissed, setShowDismissed] = useState(false);
+  const [result, setResult] = useState<{ dismissed: boolean; data: OpportunitiesReport | null }>();
+  const [showDismissed, setShowDismissed] = useReportState("dismissed", false);
   const [reload, setReload] = useState(0);
+  const report = result?.dismissed === showDismissed ? result.data : undefined;
 
   useEffect(() => {
     let active = true;
@@ -209,11 +211,9 @@ export default function OpportunitiesPage() {
         const r = await api<OpportunitiesReport>(
           `/metrics/opportunities${showDismissed ? "?include_dismissed=true" : ""}`,
         );
-        if (active) setReport(r);
+        if (active) setResult({ dismissed: showDismissed, data: r });
       } catch {
-        /* the empty state covers it */
-      } finally {
-        if (active) setLoaded(true);
+        if (active) setResult({ dismissed: showDismissed, data: null });
       }
     })();
     return () => {
@@ -222,7 +222,7 @@ export default function OpportunitiesPage() {
   }, [showDismissed, reload]);
 
   const items = report?.items ?? [];
-  const assessed = items.filter((i) => i.opportunity?.status === "ok").length;
+  const assessed = items.filter((i) => i.opportunity?.status === "ok" && i.opportunity.route).length;
   // The preview note belongs beside a credit figure, and the only credit figure
   // on this page is the monthly estimate on a card's evidence line. A page of
   // opportunities with no credits matched to them yet has nothing to caveat.
@@ -245,12 +245,18 @@ export default function OpportunitiesPage() {
         </p>
       </div>
 
-      {report && (
+      <ReportNavigation />
+      {report === undefined && <p role="status" className="muted text-sm">Loading opportunities…</p>}
+      {report === null && <div role="alert" className="card flex flex-wrap items-center gap-3 p-4 text-sm">
+        Opportunities could not be loaded.
+        <button type="button" className="btn-secondary" onClick={() => { setResult(undefined); setReload(n => n + 1); }}>Try again</button>
+      </div>}
+      {report && items.length > 0 && (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard
             label="Opportunities" info="Use cases done separately by at least the number of people set in Settings. Test activity is left out."
             value={items.length.toLocaleString()}
-            hint={`Use cases done by ${report.min_people} or more people`}
+            hint={showDismissed ? "Includes dismissed decisions" : "Excludes dismissed decisions"}
           />
           <KpiCard
             label="Assessed" info="Opportunities Azure OpenAI has recommended a route for. New ones are assessed on the next run."
@@ -293,13 +299,13 @@ export default function OpportunitiesPage() {
         )}
       </div>
 
-      {loaded && items.length === 0 && (
+      {report && items.length === 0 && (
         <div className="card p-10 text-center">
-          <h2 className="mb-2 text-lg font-semibold text-slate-800 dark:text-slate-100">No opportunities yet</h2>
+          <h2 className="mb-2 text-lg font-semibold text-slate-800 dark:text-slate-100">No opportunities to show</h2>
           <p className="mx-auto max-w-lg text-sm text-slate-500 dark:text-slate-400">
-            An opportunity appears when {report?.min_people ?? 3} or more people do the same kind of work
-            in Copilot, whichever app they use. Lower the threshold in Settings for a small pilot, or
-            check back as usage grows.
+            {!showDismissed && report.dismissed > 0
+              ? `Select “Show dismissed” to review ${report.dismissed} dismissed decisions.`
+              : `New opportunities need at least ${report.min_people} people doing the same kind of work. Check back after more use cases are assessed.`}
           </p>
         </div>
       )}

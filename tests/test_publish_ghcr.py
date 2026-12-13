@@ -29,7 +29,7 @@ def image(component, platform="amd64"):
                            "layers": [{"digest": "sha256:" + layer_hash}]}).encode()
     manifest_hash = digest(manifest)
     saved = [{"Config": "blobs/sha256/" + config_hash,
-              "RepoTags": [f"copilot-insights/{component}:0.1.1"],
+              "RepoTags": [f"copilot-insights/{component}:{publisher.VERSION}"],
               "Layers": ["blobs/sha256/" + layer_hash]}]
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w") as archive:
@@ -41,7 +41,7 @@ def image(component, platform="amd64"):
             member.size = len(data)
             archive.addfile(member, io.BytesIO(data))
     data = stream.getvalue()
-    return data, {"ref": f"copilot-insights/{component}:0.1.1", "file": f"images/{component}.tar",
+    return data, {"ref": f"copilot-insights/{component}:{publisher.VERSION}", "file": f"images/{component}.tar",
                   "sha256": digest(data), "config_digest": "sha256:" + config_hash,
                   "id": "sha256:" + manifest_hash, "platform": "linux/amd64",
                   "public_source_tree_sha256": publisher.PUBLIC_TREE}, config_hash
@@ -62,7 +62,7 @@ def package(tmp_path, monkeypatch):
                     "source_distribution": {"tree_sha256": publisher.PUBLIC_TREE}, "images": entries}
         mutate(manifest)
         path = tmp_path / "package.zip"
-        root = "CopilotInsights-0.1.1/"
+        root = f"CopilotInsights-{publisher.VERSION}/"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr(root + "release.json", json.dumps(manifest))
             for component, blob in blobs.items():
@@ -91,7 +91,7 @@ def test_corrupt_zip_stops_before_extract(package):
 
 
 @pytest.mark.parametrize("mutate", [
-    lambda m: m.update(version="0.1.2"),
+    lambda m: m.update(version="0.1.1"),
     lambda m: m.update(commit="private"),
     lambda m: m.update(edition="private"),
     lambda m: m.update(stable=True),
@@ -328,3 +328,27 @@ def test_authenticated_direct_requests_keep_success_and_not_found(monkeypatch, s
     assert requests[0].get_header("Authorization")
     if operation in ("POST", "PUT"):
         assert requests[0].data == b"offline bytes"
+
+
+def test_new_accepted_package_refuses_any_retired_proxy_before_extraction(package):
+    path, target = package(lambda m: m['images'].update(caddy={'file': 'images/caddy.tar'}))
+    with pytest.raises(ValueError, match='Unexpected component set'):
+        publisher.validate_package(path, target)
+    assert not list(target.iterdir())
+
+
+def test_retired_proxy_cannot_be_published_directly(monkeypatch):
+    monkeypatch.setattr(publisher, 'require_workflow', lambda: None)
+    monkeypatch.delenv('GH_TOKEN', raising=False)
+    with pytest.raises(ValueError, match='retired or unknown'):
+        publisher.publish({'caddy': {}})
+
+
+def test_publisher_pins_new_preview_without_touching_historical_version():
+    assert publisher.VERSION == "0.1.2"
+    assert publisher.ZIP_SHA256 == "5e39b65dcc8121f1f133d61146e2007a97d6e35012870c0f351cc0d3cc1ea04f"
+    assert publisher.SOURCE_COMMIT == "3ee595e056cefa33699aa1090677eb27505916cc"
+    assert publisher.PUBLIC_TREE == "eeb11a8e9431be130de6d293a1fcd4cc0183b1703e05e0683e21005718ad6093"
+    assert set(publisher.CONFIGS) == {"api", "worker", "postgres"}
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/publish-ghcr.yml").read_text()
+    assert f"group: ghcr-accepted-preview-{publisher.VERSION}" in workflow

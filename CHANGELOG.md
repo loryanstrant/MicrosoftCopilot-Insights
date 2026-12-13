@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2 - Proxy-free public-preview candidate
+
+`v0.1.2` is a prerelease, not stable/latest. Availability must be checked on
+the release page. New packages contain API, worker and PostgreSQL only. Supply
+your own trusted HTTPS reverse proxy and certificate; the API defaults to
+`127.0.0.1:8005` and the database has no published port. The installer refuses
+a silent update of an older bundled-proxy installation; follow the backed-up
+migration guide first. Cross-version upgrades remain unqualified.
+
+The historical 0.1.1 download, tags and image versions remain unchanged. Fresh
+public-source builds and exact-package acceptance are required for 0.1.2; old
+validation receipts do not qualify the new bytes. No proxy image is published
+for 0.1.2. Windows/Azure and large-tenant qualification remain unchanged.
+
 ## 0.1.1 - First public-preview candidate
 
 `v0.1.1` is a prerelease, not stable. Published availability is established by
@@ -30,3 +44,10 @@ self-improvement and adoption, never performance management.
 
 See the [installation guide](docs/deploy.md), [privacy guide](docs/implementation/07-privacy-and-data.md),
 [security information](SECURITY.md) and [candidate build guide](release/README.md).
+
+## Implementer-managed reverse proxy
+
+Current source removes the supplied Caddy image and installer proxy/certificate
+provisioning. New packages contain API, worker and PostgreSQL only; HTTPS and
+restricted backend access belong to the implementer. Legacy installations need
+an explicit, backed-up migration. Existing published artefacts are unchanged.

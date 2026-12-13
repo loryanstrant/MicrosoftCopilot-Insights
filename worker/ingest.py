@@ -18,12 +18,13 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
+from itertools import batched
 from typing import Any, Protocol
 
 from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shared.collection_coverage import record_spans
+from shared.collection_coverage import record_spans, utc
 from shared.config import settings
 from shared.crypto import decrypt
 from shared.demo_access import keep_local_admin_view
@@ -34,6 +35,8 @@ from shared.models import (
     IngestState,
     JobRun,
     LicenseCount,
+    LicenseAssignment,
+    LicenseSnapshot,
     LicensedUser,
     Message,
     Conversation,
@@ -170,6 +173,8 @@ async def sync_licensed_users(
     graph: GraphLike,
     config: AppConfig,
     granting_skus: set[str] | None = None,
+    *,
+    roster: dict[str, str | None] | None = None,
 ) -> int:
     """Refresh the ``licensed_users`` snapshot from Graph."""
     if granting_skus is None:
@@ -183,6 +188,8 @@ async def sync_licensed_users(
         return 0
     rows: list[dict[str, Any]] = []
     async for user in graph.iter_licensed_users(sorted(granting_skus)):
+        if not user.get("id") or not isinstance(user.get("assignedLicenses"), list):
+            raise IngestError("Incomplete licence assignment record.")
         # The Graph filter matches the SKU; it cannot express "and the Copilot
         # plan is not disabled for this person", so that is checked here.
         if not has_copilot_license(user, granting_skus):
@@ -190,6 +197,8 @@ async def sync_licensed_users(
         uid = user.get("id")
         if uid:
             rows.append({"user_id": uid})
+            if roster is not None:
+                roster[uid] = None
     await session.execute(delete(LicensedUser))
     await bulk_upsert(
         session, LicensedUser, rows, index_elements=["user_id"], update_keys=[]
@@ -536,6 +545,8 @@ async def sync_entra_users(
     graph: GraphLike,
     config: AppConfig,
     granting_skus: set[str] | None = None,
+    *,
+    roster: dict[str, str | None] | None = None,
 ) -> int:
     """Upsert filtered directory users into ``entra_users``."""
     if granting_skus is None:
@@ -565,10 +576,41 @@ async def sync_entra_users(
         )
         if row.get("user_id"):
             batch.append(row)
+            if roster is not None and row["user_id"] in roster:
+                roster[row["user_id"]] = row.get("department")
         if len(batch) >= 500:
             count += await flush()
     count += await flush()
     return count
+
+
+async def _publish_roster(
+    session: AsyncSession, config: AppConfig, now: datetime, roster: dict[str, str | None]
+) -> None:
+    """Last complete refresh per UTC day. Never reread mutable tables across chunk commits."""
+    tenant = config.tenant_id
+    if not tenant:
+        return
+    now = utc(now)
+    day = now.date()
+    key = dict(recorded_date=day, tenant_id=tenant)
+    # Failure recording can commit an otherwise healthy transaction. Keep
+    # replacement and expiry atomic even if a Python exception interrupts us.
+    async with session.begin_nested():
+        if session.get_bind().dialect.name == "postgresql":
+            await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(tenant, 125))))
+        previous = await session.get(LicenseSnapshot, key)
+        if previous and utc(previous.captured_at) > now:
+            return
+        for model in (LicenseAssignment, LicenseSnapshot):
+            await session.execute(delete(model).where(model.recorded_date <= day - timedelta(days=90)))
+        await bulk_upsert(session, LicenseSnapshot, [{**key, "captured_at": now}],
+                          index_elements=list(key), update_keys=["captured_at"])
+        await session.execute(delete(LicenseAssignment).filter_by(**key))
+        for batch in batched(roster, _WRITE_CHUNK):
+            await session.execute(LicenseAssignment.__table__.insert(), [
+                {**key, "user_id": uid, "department": roster[uid]} for uid in batch
+            ])
 
 
 # --- user-only sync (cheap; no interaction pull) ------------------------
@@ -650,8 +692,9 @@ async def sync_users(
             granting = await resolve_granting_skus(graph, config)
             stats["copilot_skus"] = len(granting)
 
+            roster: dict[str, str | None] = {}
             stats["licensed_users"] = await sync_licensed_users(
-                session, graph, config, granting
+                session, graph, config, granting, roster=roster
             )
             _user_sync.licensed_users = stats["licensed_users"]
             _user_sync.detail = "Recording licence totals…"
@@ -664,13 +707,14 @@ async def sync_users(
             _user_sync.updated_at = datetime.now(timezone.utc).isoformat()
 
             stats["entra_users"] = await sync_entra_users(
-                session, graph, config, granting
+                session, graph, config, granting, roster=roster
             )
             _user_sync.directory_users = stats["entra_users"]
 
             job.status = "success"
             job.finished_at = datetime.now(timezone.utc)
             job.stats = stats
+            await _publish_roster(session, config, now, roster)
             await session.commit()
             _user_sync.status = "completed"
             _user_sync.detail = None
@@ -864,8 +908,9 @@ async def run_ingest(
             # answer, and subscribedSkus is a per-tenant fact, not a per-step one.
             granting = await resolve_granting_skus(graph, config)
             stats["copilot_skus"] = len(granting)
+            roster: dict[str, str | None] = {}
             stats["licensed_users"] = await sync_licensed_users(
-                session, graph, config, granting
+                session, graph, config, granting, roster=roster
             )
             stats["license_counts"] = await sync_license_counts(
                 session, graph, config, now, granting
@@ -878,7 +923,7 @@ async def run_ingest(
                     f"{stats['copilot']['users']} people. Their unread dates will be retried."
                 )
             stats["entra_users"] = await sync_entra_users(
-                session, graph, config, granting
+                session, graph, config, granting, roster=roster
             )
             # A real ingest has happened, so the demo persona binding has to go:
             # otherwise an operator who forgets to clear demo data keeps seeing a
@@ -914,6 +959,8 @@ async def run_ingest(
 
             stats["analysis"] = await derive_quietly(session_factory, logger=logger)
             job.stats = dict(stats)
+            if not failed:
+                await _publish_roster(session, config, now, roster)
             await session.commit()
             logger.info("Ingest '%s' complete: %s", job_name, stats)
             return stats

@@ -21,12 +21,47 @@ import FilterBar from "../components/FilterBar";
 import FrustrationShareCard from "../components/FrustrationShareCard";
 import KpiCard from "../components/KpiCard";
 import { CHART_COLORS, seriesFill } from "../components/chartTheme";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
+import AdoptionCohorts from "../components/AdoptionCohorts";
 import { FUNCTION_LABEL, ScoreTag, TREND, label } from "../lib/analysis";
 import { fmtDayShort, sharePct } from "../lib/format";
 
 export default function ExecAdoptionPage() {
   const filters = useFilters();
+  const [scope, setScope] = useReportState("adoptionScope", "all");
+  const [open, setOpen] = useState(false);
+  const query = metricsQuery({
+    ...filters, users: [], managers: [], departments: [], countries: [], apps: [],
+  });
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold">Adoption &amp; engagement</h1>
+      <FilterBar showPeople={false} appScope="all" appOptions={[]} />
+      <div className="flex flex-wrap items-center gap-x-6 border-b border-slate-200 dark:border-slate-700">
+        {["all", "cowork"].map(value => (
+          <button type="button" key={value} aria-pressed={scope === value} onClick={() => setScope(value)}
+            className={`border-b-[3px] py-3 text-sm font-semibold ${scope === value
+              ? "border-brand-600 text-brand-700 dark:text-brand-300" : "border-transparent muted"}`}>
+            {value === "all" ? "All Copilot apps" : "Cowork only"}
+          </button>
+        ))}
+        <span className="muted ml-auto text-xs">People, directory and app filters from other reports don’t apply here.</span>
+      </div>
+      <AdoptionCohorts key={scope + query} query={query} scope={scope} />
+      <details onToggle={e => setOpen(e.currentTarget.open)}>
+        <summary className="cursor-pointer py-3 text-lg font-semibold">Cowork with current licences and frustration details</summary>
+        <p className="muted mb-5 text-sm">
+          Organisation-wide, for the full date selection and task type above, not the four-week window,
+          app tab or department preview. {filters.includeExcluded ? "Cowork includes test activity." : "Test activity is excluded."}
+          {" "}Frustration always covers all apps and excludes test activity.
+        </p>
+        {open && <CoworkDetails key={query} query={query} />}
+      </details>
+    </div>
+  );
+}
+
+function CoworkDetails({ query: q }: { query: string }) {
   const [r, setR] = useState<ExecAdoption | null>(null);
   const [summary, setSummary] = useState<CoworkSummary | null>(null);
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
@@ -36,7 +71,6 @@ export default function ExecAdoptionPage() {
     let active = true;
     (async () => {
       try {
-        const q = metricsQuery(filters);
         const [a, s, b] = await Promise.all([
           api<ExecAdoption>(`/metrics/exec/adoption${q}`),
           api<CoworkSummary>(`/metrics/exec/summary${q}`),
@@ -54,8 +88,7 @@ export default function ExecAdoptionPage() {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
+  }, [q]);
 
   const weekly = (r?.weekly ?? []).map((w) => ({ ...w, label: fmtDayShort(w.week) }));
   const trendKeys = ["growing", "new", "declining"] as const;
@@ -65,32 +98,21 @@ export default function ExecAdoptionPage() {
   const functions = topSlices(
     (breakdown?.business_functions ?? []).map((f) => ({ name: label(FUNCTION_LABEL, f.key), value: f.tasks })),
   );
-  const notYet = Math.max((r?.licensed_users ?? 0) - (summary?.people ?? 0), 0);
+  if (error) return <p role="alert">{error}</p>;
+  if (!r || !summary) return <p role="status">Loading Cowork details…</p>;
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">Adoption</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          How many licensed people use Cowork, week by week and by department. Nobody is named, and
-          departments with fewer than {r?.min_group ?? 5} licensed people are grouped together.
-        </p>
-      </div>
-
-      <FilterBar showPeople={false} appScope="cowork" />
-
-      {error && (
-        <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </div>
-      )}
+      <p className="muted text-sm">Cowork counts everyone who started a task, including former licence holders.
+        Weekly and department percentages compare these counts with current assignments and can exceed 100%.
+        The gauge counts current licence holders only.</p>
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label="Licensed people" info="People in your directory who hold a Microsoft Copilot licence today." value={r?.licensed_users.toLocaleString() ?? "—"} hint="Holding a Copilot licence today" />
+        <KpiCard label="Licensed people" info="People in the latest Copilot licence snapshot." value={r.licensed_users.toLocaleString()} hint="Latest licence snapshot" />
         <KpiCard
-          label="People using Cowork" info="People who started at least one Cowork task in the period. The percentage is out of everyone licensed."
+          label="People using Cowork" info="People who started at least one Cowork task in the period."
           value={summary?.people.toLocaleString() ?? "—"}
-          hint={summary?.adoption_pct != null ? `${sharePct(summary.adoption_pct)} of licensed people` : undefined}
+          hint="All task owners in the selection"
         />
         <KpiCard
           label="Tasks per person" info="Cowork tasks divided by the people who used it in the period."
@@ -138,14 +160,12 @@ export default function ExecAdoptionPage() {
           <Gauge
             value={summary?.adoption_pct ?? null}
             label="of licensed people"
-            detail={summary && r ? `${summary.people.toLocaleString()} of ${r.licensed_users.toLocaleString()}` : undefined}
             height={190}
           />
           {summary && r && (
-            <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
+            <dl className="mt-2 grid grid-cols-2 gap-2 text-center">
               {[
                 ["Using Cowork", summary.people.toLocaleString()],
-                ["Not yet", notYet.toLocaleString()],
                 ["Weeks with use", `${weekly.filter((w) => w.people > 0).length}`],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-slate-50 px-2 py-2 dark:bg-slate-900/40">
@@ -203,7 +223,7 @@ export default function ExecAdoptionPage() {
 
       <div className="card overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Departments<InfoTip>Licensed people, people using Cowork and tasks per department. Departments with fewer than five licensed people are grouped together so nobody can be identified.</InfoTip></h3>
+          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Departments<InfoTip>Licensed people, people using Cowork and tasks per department. Departments with fewer than {r.min_group} licensed people are grouped together.</InfoTip></h3>
           <p className="text-xs text-slate-400 dark:text-slate-500">
             Average brief quality is shown only where at least {r?.min_group ?? 5} people used Cowork.
           </p>

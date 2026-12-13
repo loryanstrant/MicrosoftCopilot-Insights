@@ -63,18 +63,18 @@ def history_app(value: str | None) -> str | None:
     return known.get(suffix.lower(), "Unrecognised History app")
 
 
+HOST_NAMES = {
+    **{k.lower(): v for k, v in SAFE_USAGE_APP_NAMES.items()},
+    "copilot": "Copilot Chat", "bizchat": "Copilot Chat", "webchat": "Copilot Chat",
+    "m365chat": "Copilot Chat", "microsoft365copilot": "Copilot Chat", "cowork": "Cowork",
+    "outlooksidepane": "Outlook side pane", "outlook side pane": "Outlook side pane",
+    "office": "Office",
+}
+
+
 def host_app(value: Any) -> str | None:
     host = opaque(value)
-    if not host:
-        return None
-    names = {k.lower(): v for k, v in SAFE_USAGE_APP_NAMES.items()}
-    names.update({
-        "copilot": "Copilot Chat", "bizchat": "Copilot Chat", "webchat": "Copilot Chat",
-        "m365chat": "Copilot Chat", "microsoft365copilot": "Copilot Chat", "cowork": "Cowork",
-        "outlooksidepane": "Outlook side pane", "outlook side pane": "Outlook side pane",
-        "office": "Office", "vivaengage": "Viva Engage", "planner": "Planner",
-    })
-    return names.get(host.casefold())
+    return HOST_NAMES.get(host.casefold()) if host else None
 
 
 def audit_product_scope(audit: dict, event: dict) -> tuple[bool, str | None]:

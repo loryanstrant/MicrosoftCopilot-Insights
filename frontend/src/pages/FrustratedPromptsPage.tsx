@@ -8,7 +8,7 @@ import FrustrationAssessment from "../components/FrustrationAssessment";
 import InfoTip from "../components/InfoTip";
 import KpiCard from "../components/KpiCard";
 import TaskDrawer from "../components/TaskDrawer";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { filterDeps, metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
 import { copilotAppName } from "../lib/copilotApps";
 import {
   FINDING_FILTERS,
@@ -38,9 +38,9 @@ import {
 export default function FrustratedPromptsPage() {
   const filters = useFilters();
   const { eventTime: { fmtDayTime } } = useAuth();
-  const [finding, setFinding] = useState<FrustrationFindingFilter>(DEFAULT_FINDING);
-  const [find, setFind] = useState("");
-  const [search, setSearch] = useState("");
+  const [finding, setFinding] = useReportState<FrustrationFindingFilter>("finding", DEFAULT_FINDING);
+  const [find, setFind] = useReportState("find", "");
+  const [search, setSearch] = useState(find.trim());
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<{

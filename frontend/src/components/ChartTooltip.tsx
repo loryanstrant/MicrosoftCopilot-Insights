@@ -18,7 +18,7 @@ export default function ChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-800">
+    <div className="max-w-[min(20rem,75vw)] whitespace-normal rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg [overflow-wrap:anywhere] dark:border-slate-700 dark:bg-slate-800">
       {label !== undefined && label !== "" && (
         <div className="mb-1 font-medium text-slate-500 dark:text-slate-400">{label}</div>
       )}
@@ -37,7 +37,7 @@ export default function ChartTooltip({
             >
               <ChartSwatch fill={raw} line={lines.includes(String(entry.dataKey))} dashed={lines.includes(String(entry.dataKey))} />
               {entry.name !== undefined && (
-                <span className="text-slate-500 dark:text-slate-400">
+                <span className="min-w-0 text-slate-600 dark:text-slate-300">
                   {entry.name}
                   {(members?.[String(entry.dataKey)] ?? entry.payload?.members)?.length > 0 && (
                     <span className="block max-w-xs break-words text-[11px]">

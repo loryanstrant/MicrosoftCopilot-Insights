@@ -79,7 +79,7 @@ class Settings(BaseSettings):
         default=60 * 12, alias="ACCESS_TOKEN_EXPIRE_MINUTES"
     )
     # Reverse proxies in front of the API that append the connecting address to
-    # X-Forwarded-For (Azure Container Apps ingress, the bundled Caddy: 1). Sign-in
+    # X-Forwarded-For (Azure Container Apps ingress or one operator-managed proxy: 1). Sign-in
     # throttling reads the address that many entries from the RIGHT, because the
     # left-hand entries are supplied by the client and can be anything. Set 0 when
     # the API is reachable directly with no proxy, so the socket peer is used.

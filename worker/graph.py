@@ -499,6 +499,7 @@ class GraphClient:
         *,
         params: dict[str, Any] | None = None,
         max_pages: int = _MAX_PAGES,
+        require_complete: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
         """Yield items across all pages, following ``@odata.nextLink``.
 
@@ -516,9 +517,15 @@ class GraphClient:
             seen.add(next_url)
             data = await self._request(next_url, params=next_params)
             pages += 1
+            if require_complete and not isinstance(data.get("value"), list):
+                raise GraphError("Incomplete collection page.")
             for item in data.get("value", []):
                 yield item
             link = data.get("@odata.nextLink")
+            if require_complete and "@odata.nextLink" in data and (
+                pages >= max_pages or not self._safe_continuation(url, link, seen)
+            ):
+                raise GraphError("Collection ended before the final page.")
             if not link:
                 return
             if pages >= max_pages:
@@ -561,7 +568,7 @@ class GraphClient:
             f"createdDateTime lt {_iso(until)}",
         ]
         params = {"$filter": " and ".join(clauses), "$top": page_size}
-        async for item in self._paged(url, params=params):
+        async for item in self._paged(url, params=params, require_complete=True):
             yield item
 
     # -- Purview audit (asynchronous query jobs) --------------------------
@@ -632,13 +639,14 @@ class GraphClient:
             "$select": "id,userPrincipalName,assignedLicenses",
             "$filter": clause,
         }
-        async for item in self._paged(f"{self._graph_base}/users", params=params):
+        async for item in self._paged(f"{self._graph_base}/users", params=params, require_complete=True):
             yield item
 
     async def get_subscribed_skus(self) -> list[dict[str, Any]]:
         """Return all subscribed SKUs (caller filters to Copilot)."""
-        data = await self._request(f"{self._graph_base}/subscribedSkus")
-        return data.get("value", [])
+        return [item async for item in self._paged(
+            f"{self._graph_base}/subscribedSkus", require_complete=True
+        )]
 
     async def check_member_groups(
         self, user_id: str, group_ids: list[str]
@@ -727,7 +735,7 @@ class GraphClient:
             "$expand": "manager($select=id)",
             "$top": 999,
         }
-        async for item in self._paged(f"{self._graph_base}/users", params=params):
+        async for item in self._paged(f"{self._graph_base}/users", params=params, require_complete=True):
             yield item
 
     async def get_manager_id(self, user_id: str) -> str | None:

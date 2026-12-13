@@ -1,12 +1,13 @@
 // When people use Copilot, how departments compare, and which uses are moving.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import InfoTip from "../components/InfoTip";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
 import type { PatternsReport } from "../api/types";
 import ChartCard from "../components/ChartCard";
 import DataTable, { type Column } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
+import { ReportLink } from "../filters/ReportNavigation";
 import { ScoreTag, TREND } from "../lib/analysis";
 import { fmtDate, sharePct } from "../lib/format";
 
@@ -14,7 +15,9 @@ type Dept = PatternsReport["departments"][number];
 type Mode = "all" | "typed" | "scheduled";
 
 const DEPT_COLUMNS: Column<Dept>[] = [
-  { key: "department", header: "Department", accessor: (r) => r.department },
+  { key: "department", header: "Department", accessor: (r) => r.department, render: r =>
+    r.department === "Unknown" ? r.department :
+      <ReportLink to="/usage" patch={{ departments: [r.department] }}>{r.department}</ReportLink> },
   { key: "licensed", header: "Licensed", type: "number", align: "right", accessor: (r) => r.licensed, filterable: false },
   { key: "active", header: "Using Copilot", type: "number", align: "right", accessor: (r) => r.active, filterable: false },
   {
@@ -104,24 +107,10 @@ function Heatmap({ cells, mode }: { cells: PatternsReport["heatmap"]; mode: Mode
 
 export default function PatternsPage() {
   const filters = useFilters();
-  const [report, setReport] = useState<PatternsReport | null>(null);
-  const [mode, setMode] = useState<Mode>("typed");
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const r = await api<PatternsReport>(`/metrics/patterns${metricsQuery(filters)}`);
-        if (active) setReport(r);
-      } catch {
-        /* leave the page empty */
-      }
-    })();
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
+  const { data: report, status } = useSpecialistReport<PatternsReport>(
+    `/metrics/patterns${metricsQuery(filters)}`, "patterns",
+  );
+  const [mode, setMode] = useReportState<Mode>("mode", "typed");
 
   const peak = useMemo(() => {
     if (!report) return null;
@@ -141,7 +130,8 @@ export default function PatternsPage() {
         </p>
       </div>
 
-      <FilterBar />
+      <FilterBar appScope="mixed" />
+      {status}
 
       {report && (
         <>
@@ -149,7 +139,7 @@ export default function PatternsPage() {
             title="When Cowork is used" info="Cowork tasks by day of the week and hour they started, in the organisation's time zone. Time details are currently held for Cowork only. The department table below counts conversations in every Copilot app."
             subtitle={`Cowork only · day and hour in your organisation's time zone${peak ? ` · busiest ${peak}` : ""}`}
           >
-            <div className="mb-3 flex gap-2" role="radiogroup" aria-label="Which Cowork tasks">
+            <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Which Cowork tasks">
               {(["typed", "scheduled", "all"] as Mode[]).map((m) => (
                 <button
                   key={m}
@@ -163,7 +153,9 @@ export default function PatternsPage() {
                 </button>
               ))}
             </div>
-            <Heatmap cells={report.heatmap} mode={mode} />
+            {peak ? <Heatmap cells={report.heatmap} mode={mode} /> : (
+              <p className="muted text-sm">No Cowork start times for this selection. Check the app and task filters.</p>
+            )}
           </ChartCard>
 
           <div className="card overflow-hidden">
@@ -171,8 +163,7 @@ export default function PatternsPage() {
               <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Departments<InfoTip>Licensed people, people using Copilot, adoption, tasks and average brief score per Entra department. Adoption can read above 100%: Copilot Chat works without a Copilot licence, so a department can have more people using Copilot than it has licences.</InfoTip></h3>
               <p className="text-xs text-slate-400 dark:text-slate-500">
                 Licensed people against people with at least one Copilot conversation in the
-                selection — where Copilot hasn&rsquo;t landed yet. Above 100% means people are using
-                Copilot Chat without a licence.
+                selection. Above 100% means more people recorded activity than hold licences.
               </p>
             </div>
             <DataTable

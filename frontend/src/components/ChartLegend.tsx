@@ -22,7 +22,7 @@ export function ChartSwatch({ fill, line = false, dashed = false }: Omit<LegendI
 export default function ChartLegend({ items }: { items: LegendItem[] }) {
   return (
     <ul className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-2 text-xs text-slate-600 dark:text-slate-300">
-      {items.map(({ name, ...paint }) => <li key={name} className="flex items-center gap-1.5">
+      {items.map(({ name, ...paint }) => <li key={name} className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
         <ChartSwatch {...paint} /><span>{name}</span>
       </li>)}
     </ul>

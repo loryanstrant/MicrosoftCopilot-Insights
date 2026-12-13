@@ -44,4 +44,6 @@ This source snapshot contains public summaries, not private development diaries.
 Generated navigation describes the curated source. Never edit generated maps by
 hand; use the supported navgen route in the [candidate build guide](../../release/README.md).
 Release candidates require their own exact-artifact installation/recovery checks.
-Public image registry delivery is not part of this preview.
+Public image registry delivery uses the separately checked manual GHCR route.
+Docker packaging supplies API, worker and PostgreSQL only. Implementers provide
+the trusted HTTPS reverse proxy; API backend publication defaults to loopback.

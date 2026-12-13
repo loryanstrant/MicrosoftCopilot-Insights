@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import OverviewDecisions from "../components/OverviewDecisions";
+import { previousPeriod } from "../lib/overviewDecisions";
 import {
   Bar,
   BarChart,
@@ -51,9 +54,38 @@ function SectionHeading({ title, hint }: { title: string; hint: string }) {
 export default function OverviewPage() {
   const filters = useFilters();
   const { user } = useAuth();
+  const orgView = user?.can_view_org ?? false;
+  const invalid = filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo;
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Overview</h1>
+        {user?.can_view_exec && <Link className="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300" to="/briefing">
+          Read the executive briefing →
+        </Link>}
+      </div>
+      <FilterBar showPeople={orgView} appScope="mixed" />
+      <div role="group" aria-label="Overview app scope" className="flex gap-6 border-b border-slate-200 dark:border-slate-700">
+        {[{ label: "All Copilot apps", apps: [] }, { label: "Cowork only", apps: ["Cowork"] }].map(option => (
+          <button key={option.label} type="button" onClick={() => filters.set({ apps: option.apps })}
+            aria-pressed={JSON.stringify(filters.apps) === JSON.stringify(option.apps)}
+            className="border-b-[3px] border-transparent pb-2 text-sm font-semibold aria-pressed:border-blue-500 aria-pressed:text-blue-700 dark:aria-pressed:text-blue-300">
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {invalid ? <p role="alert">Choose an end date on or after the start date.</p> :
+        <OverviewReports key={`${orgView}:${filterDeps(filters)}`} orgView={orgView} />}
+    </div>
+  );
+}
+
+function OverviewReports({ orgView }: { orgView: boolean }) {
+  const filters = useFilters();
   // Executives see the same headline figures from endpoints that name nobody;
   // naming people is for the organisation view only.
-  const orgView = user?.can_view_org ?? false;
+  const [previous, setPrevious] = useState<UsageReport | null | undefined>();
+  const period = previousPeriod(filters.dateFrom, filters.dateTo);
   const [who, setWho] = useState<"departments" | "people">("departments");
   const [measure, setMeasure] = useState<"tasks" | "credits">("tasks");
   const [summary, setSummary] = useState<CoworkSummary | null>(null);
@@ -63,33 +95,34 @@ export default function OverviewPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
       try {
         const q = metricsQuery(filters);
         const base = orgView ? "/metrics" : "/metrics/exec";
-        // Four calls, not three: the Overview opens with every Copilot app and
-        // keeps Cowork as the section below it. The executive route is the same
-        // report with nobody named (`api/routers/metrics.py`).
+        const read = <T,>(path: string) => api<T>(path, { signal }).catch(() => null);
         const [s, d, b, u] = await Promise.all([
-          api<CoworkSummary>(`${base}/summary${q}`),
-          api<DailyPoint[]>(`${base}/daily${q}`),
-          api<Breakdown>(`${base}/breakdown${q}`),
-          api<UsageReport>(`${base}/usage${q}`),
+          read<CoworkSummary>(`${base}/summary${q}`),
+          read<DailyPoint[]>(`${base}/daily${q}`),
+          read<Breakdown>(`${base}/breakdown${q}`),
+          read<UsageReport>(`${base}/usage${q}`),
         ]);
-        if (!active) return;
+        if (signal.aborted) return;
         setSummary(s);
-        setDaily(d);
+        setDaily(d ?? []);
         setBreakdown(b);
         setUsage(u);
-      } catch {
-        /* the empty state covers it */
+        if (u && period) {
+          void read<UsageReport>(`${base}/usage${metricsQuery({ ...filters, ...period })}`)
+            .then(result => { if (!signal.aborted) setPrevious(result); });
+        }
       } finally {
-        if (active) setLoaded(true);
+        if (!signal.aborted) setLoaded(true);
       }
     })();
     return () => {
-      active = false;
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterDeps(filters), orgView]);
@@ -120,21 +153,15 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">Overview</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          How your organisation is using Microsoft Copilot, at a glance: every Copilot app first,
-          then Cowork in detail.
-        </p>
-      </div>
-
-      <FilterBar showPeople={orgView} appScope="mixed" />
-
-      <EmptyState show={loaded && !hasData && !hasUsage && filters.activeCount === 0} />
+      {!loaded && <p role="status">Loading overview…</p>}
+      {loaded && (!summary || !usage || !breakdown || (hasData && !daily.length)) &&
+        <p role="alert">Some reports could not be loaded. Refresh to try again.</p>}
+      <EmptyState show={!!summary && !!usage && !hasData && !hasUsage && filters.activeCount === 0} />
+      {usage && <OverviewDecisions report={usage} previous={previous} breakdown={breakdown} summary={summary} />}
 
       <SectionHeading
-        title="Every Copilot app"
-        hint="Copilot in Word, Excel, Teams, Outlook and the rest, Cowork among them."
+        title={filters.apps.length ? "Selected Copilot apps" : "Every Copilot app"}
+        hint="Conversation counts reflect the selected apps and dates."
       />
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

@@ -52,7 +52,7 @@ is used for Entra sign-in to the dashboard.
 The images are built from one multi-stage `Dockerfile` (targets `api` and `worker`) and run as an
 unprivileged user. The release package carries them as files; the Azure installer copies them
 into a private Azure Container Registry it creates, pulled with a user-assigned managed identity.
-On Docker, a Caddy container terminates HTTPS in front of the API, and only it publishes ports.
+On Docker, the implementer supplies the HTTPS reverse proxy and certificates outside this stack. Only the API publishes a loopback backend port by default; the worker and database publish none.
 
 ### Database tables
 
@@ -99,7 +99,7 @@ starts.
 | Option | When | Notes |
 |---|---|---|
 | **Azure Container Apps + PostgreSQL flexible server** (unverified) | Supplied preview template | Package installer (option 2) deploys `infra/azuredeploy.json`: a virtual network; the Container Apps environment in it; PostgreSQL B1ms (32 GB, 14-day backups) with private access only; Key Vault holding every secret, read by a user-assigned managed identity; a private Container Registry; Log Analytics |
-| Docker on a Linux server | Primary preview verification route | Package installer (`install.sh`) runs Caddy (HTTPS), api, worker and PostgreSQL. Only Caddy publishes ports (443 and 80). Keys are in `.env`, readable only by root (S3) |
+| Docker on a Linux server | Primary preview verification route | Package installer (`install.sh`) runs api, worker and PostgreSQL only. The API binds `127.0.0.1:8005` by default; the implementer manages HTTPS and proxy routing. Keys are in `.env`, readable only by root (S3) |
 | Docker on a Windows PC | Unverified preview route | As above with Docker Desktop or Rancher Desktop (`CopilotInsights.cmd` option 1) |
 | Kubernetes | Existing AKS platform | Same two images; supply `DATABASE_URL`, `SECRET_KEY`, `FERNET_KEY` and the admin bootstrap variables |
 

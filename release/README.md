@@ -1,7 +1,7 @@
 # Build a Docker-first preview candidate
 
-This maintainer guide describes the 0.1.1 public-preview packaging contract, with
-planned tag `v0.1.1`: a prerelease, not stable and not evidence of publication.
+This maintainer guide describes the 0.1.2 public-preview packaging contract, with
+planned tag `v0.1.2`: a prerelease, not stable and not evidence of publication.
 The supported preview scope is bounded Linux/amd64 Docker pilots. Distribution is
 a reviewed current-source snapshot, bundled Docker ZIP and separately approved manual
 GHCR delivery of the same versioned images, with no Git history or video. Windows/Azure installation, cross-version upgrades and
@@ -95,3 +95,12 @@ current source-distribution `tree_sha256`. Retain the final source manifest with
 the image build evidence. Supporting binary-only images keep their existing
 source and archive-hash checks. These records are trusted local provenance, not
 proof from an independent publisher or permission to skip fresh scans/acceptance.
+
+## Proxy ownership in current source
+
+Future packages contain API, worker and PostgreSQL only. Supply your own trusted
+HTTPS reverse proxy, certificates, DNS and restricted private backend connection;
+the API defaults to `127.0.0.1:8005`. The previously published 0.1.1 ZIP and old
+proxy image are historical artefacts, not replaced or deleted by this source
+change. The owner approved a new proxy-free 0.1.2 preview; publication still requires
+exact-artifact acceptance and successful canonical checks. Historical assets are never replaced. See [Docker installation](../docs/install/02-install-with-docker.md).

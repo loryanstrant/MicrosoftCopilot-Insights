@@ -42,6 +42,13 @@ test("folded controls remain accessible and reset includes page-specific selecti
   const bar = source("../components/FilterBar.tsx");
   assert.match(bar, /f\.reset\(\); onResetExtra\?\.\(\)/);
   assert.match(bar, /extraFilters \? extraActiveCount : 0/);
+  const panel = bar.slice(bar.indexOf("const extra ="), bar.indexOf("const hasExtra"));
+  for (const label of ["Person", "Manager", "Country", "Copilot app", "Task type"]) {
+    assert.ok(panel.includes(`label="${label}"`));
+    assert.ok(bar.includes(`${label}: `));
+  }
+  assert.ok(!panel.includes('label="Department"'));
+  assert.match(bar, /notes=\{<>[\s\S]*\{summary\}/);
 });
 
 test("long dropdown lists are searchable and labels are not cut off", () => {

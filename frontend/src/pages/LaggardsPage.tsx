@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
 import type { LaggardsReport, RollupRow } from "../api/types";
 import DataTable, { type Column } from "../components/DataTable";
 import EmptyState from "../components/EmptyState";
@@ -41,7 +40,7 @@ const peopleColumns: Column<Person>[] = [
     // dash for a figure that is merely missing.
     render: (r) => (
       <span className="whitespace-nowrap">
-        {r.last_used_at ? fmtDate(r.last_used_at) : "Never"}
+        {r.last_used_at ? fmtDate(r.last_used_at) : "Not recorded"}
       </span>
     ),
     filterable: false,
@@ -115,7 +114,7 @@ const officeColumns = unusedColumns("office", "Office");
 function period(window: LaggardsReport["window"] | undefined): string {
   if (!window) return "";
   if (window.all_time) {
-    return "No dates are chosen, so this is everything ever collected: these people have never used Copilot once.";
+    return "All collected dates are included. Activity outside the other filters may still exist.";
   }
   const from = window.date_from ? fmtDate(window.date_from) : null;
   const to = window.date_to ? fmtDate(window.date_to) : null;
@@ -126,25 +125,8 @@ function period(window: LaggardsReport["window"] | undefined): string {
 export default function LaggardsPage() {
   const filters = useFilters();
   const base = metricsQuery(filters);
-  const [result, setResult] = useState<{ query: string; report: LaggardsReport | null }>();
-  const current = result?.query === base ? result : undefined;
-  const report = current?.report;
-  const chartStatus = !current ? "loading" : report ? "ready" : "error";
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const r = await api<LaggardsReport>(`/metrics/laggards${base}`);
-        if (active) setResult({ query: base, report: r });
-      } catch {
-        if (active) setResult({ query: base, report: null });
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [base]);
+  const { data: report, status } = useSpecialistReport<LaggardsReport>(`/metrics/laggards${base}`, "licence activity");
+  const chartStatus = report === undefined ? "loading" : report ? "ready" : "error";
 
   const s = report?.summary;
   const shown = report?.people.length ?? 0;
@@ -158,9 +140,8 @@ export default function LaggardsPage() {
       <div>
         <h1 className="text-2xl font-bold">Laggards</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Licences nobody is using, and which departments and offices they are sitting in.
-          This page counts <span className="font-medium">every</span> Copilot app, the same
-          as Usage.
+          Current licence holders with no recorded activity in this selection.
+          Check dates, apps and collection coverage before discussing reassignment.
         </p>
       </div>
 
@@ -172,12 +153,12 @@ export default function LaggardsPage() {
         <span className="font-semibold">This is for adoption, not for performance.</span>{" "}
         Nobody here is labelled a laggard, and nothing on this page may be used to manage
         anybody&rsquo;s performance — a quiet person may be new, may be on leave, or may
-        simply not need Copilot to do their job. The useful thing to do with this page is to
-        take back a licence nobody wants.
+        simply not need Copilot to do their job.
       </div>
 
       <FilterBar />
 
+      {status ?? <>
       <EmptyState
         show={Boolean(report) && !hasData && filters.activeCount === 0}
         what="Copilot licences"
@@ -190,18 +171,18 @@ export default function LaggardsPage() {
           value={s?.licensed.toLocaleString() ?? "—"}
         />
         <KpiCard
-          label="Used nothing"
-          info="Licence holders with no Copilot conversation at all in the dates shown, in any Copilot app."
+          label="No matching activity"
+          info="Licence holders with no recorded conversation matching the selected filters."
           value={s?.unused.toLocaleString() ?? "—"}
           hint={
             s?.unused_pct != null ? `${sharePct(s.unused_pct)} of licence holders` : undefined
           }
         />
         <KpiCard
-          label="Never used it once"
+          label="No use on record"
           info="Of those, the people with no recorded Copilot use ever, in any app and on any date. These are the licences worth asking about first."
           value={s?.never_used.toLocaleString() ?? "—"}
-          hint={s?.lapsed ? `${s.lapsed.toLocaleString()} more have stopped` : undefined}
+          hint={s?.lapsed ? `${s.lapsed.toLocaleString()} others have activity outside this selection` : undefined}
         />
       </div>
 
@@ -215,7 +196,7 @@ export default function LaggardsPage() {
       </div>
 
       <TableCard
-        title="Licences nobody is using"
+        title="Licence holders without matching activity"
         info="Every licence holder with no Copilot conversation in the selection. Built outwards from the licence list rather than from the conversations, so somebody who used nothing at all is a row here instead of being quietly missing."
         subtitle={`${
           shown < unused
@@ -271,6 +252,7 @@ export default function LaggardsPage() {
           emptyMessage={EMPTY}
         />
       </TableCard>
+      </>}
     </div>
   );
 }

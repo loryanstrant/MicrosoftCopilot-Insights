@@ -1,20 +1,19 @@
 import { lazy, Suspense } from "react";
-import {
-  Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
+import ComparisonBars from "./ComparisonBars";
+import { Donut } from "./Charts";
 import AppTrendLabel from "./AppTrendLabel";
 import ChartCard from "./ChartCard";
-import ChartTooltip from "./ChartTooltip";
 import type { SourceReporting } from "../api/sourceComparison";
+import { copilotAppName } from "../lib/copilotApps";
 
 const LocationSunburst = lazy(() => import("./LocationSunburst"));
-const COLORS = ["#2f5ae0", "#22c55e", "#f59e0b", "#a855f7", "#ef4444", "#06b6d4"];
 
 export type LocationMeasure = "prompts" | "conversations";
 export interface LocationCount { name: string; prompts: number; conversations: number }
 export interface LocationReport {
   source_reporting?: SourceReporting;
   apps: (LocationCount & { chat_type: string })[];
+  app_totals: LocationCount[];
   conversation_locations: LocationCount[];
   teams_locations: LocationCount[];
   file_locations: LocationCount[];
@@ -23,14 +22,6 @@ export interface LocationReport {
 }
 
 const metricLabel = (measure: LocationMeasure) => measure === "prompts" ? "Prompts" : "Conversations";
-
-function ChartData({ rows, measure }: { rows: LocationCount[]; measure: LocationMeasure }) {
-  return (
-    <ul className="sr-only">
-      {rows.map((row, i) => <li key={i}>{row.name}: {row[measure].toLocaleString()} {measure}</li>)}
-    </ul>
-  );
-}
 
 function AppBreakdown({ rows, measure }: { rows: LocationReport["apps"]; measure: LocationMeasure }) {
   const apps = new Map<string, { chatType: string; count: number }[]>();
@@ -49,7 +40,7 @@ function AppBreakdown({ rows, measure }: { rows: LocationReport["apps"]; measure
         {[...apps].map(([name, counts]) => (
           <li key={name}>
             <details>
-              <summary className={summaryStyle}><AppTrendLabel app={name} />: {showCount(counts.reduce((sum, row) => sum + row.count, 0))}</summary>
+              <summary className={summaryStyle}><AppTrendLabel app={name} /></summary>
               <ul className="space-y-1 py-1 pl-6 tabular-nums">
                 {counts.map(({ chatType, count }) => <li key={chatType}>{chatType}: {showCount(count)}</li>)}
               </ul>
@@ -62,23 +53,15 @@ function AppBreakdown({ rows, measure }: { rows: LocationReport["apps"]; measure
 }
 
 function LocationBars({ title, rows, measure, empty = "No data." }: { title: string; rows: LocationCount[]; measure: LocationMeasure; empty?: string }) {
-  const data = rows.map((r) => ({ name: r.name, value: r[measure] }));
+  const data = rows.map((r, i) => ({ id: String(i), name: r.name, value: r[measure] }));
+  const max = Math.max(0, ...data.map((r) => r.value));
   return (
     <ChartCard title={title} subtitle={metricLabel(measure)}>
       {rows.length === 0 ? (
         <div className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{empty}</div>
       ) : (
-        <>
-          <ChartData rows={rows} measure={measure} />
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={data} layout="vertical" margin={{ left: 10, right: 12, top: 4 }}>
-              <XAxis type="number" tick={{ fontSize: 11 }} stroke="#94a3b8" allowDecimals={false} />
-              <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} stroke="#94a3b8" width={140} />
-              <Tooltip cursor={{ fill: "rgba(59,110,245,0.06)" }} content={<ChartTooltip />} />
-              <Bar dataKey="value" name={metricLabel(measure)} fill={COLORS[0]} radius={[0, 6, 6, 0]} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </>
+        <ComparisonBars rows={data} scale={max} caption={`Highest shown: ${max.toLocaleString()} ${measure}`}
+          format={(v) => v.toLocaleString()} />
       )}
     </ChartCard>
   );
@@ -88,30 +71,23 @@ export default function LocationCharts({ report, measure }: { report: LocationRe
   const split = report.conversation_locations.map((row) => ({ name: row.name, value: row[measure] }));
   return (
     <>
+      <LocationBars title="App totals" rows={report.app_totals.map(row => ({ ...row, name: copilotAppName(row.name) }))}
+        measure={measure} empty="No app labels recorded for this selection." />
       <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard title="App → chat type" subtitle="How each surface breaks down (sunburst)">
+        <ChartCard title="App → chat type" subtitle="Up to eight apps with a recorded chat type. A conversation can appear in more than one type.">
           {report.apps.length === 0 ? (
-            <div className="py-16 text-center text-sm text-slate-400">No data.</div>
+            <div className="py-16 text-center text-sm text-slate-400">No chat type recorded for this selection. App totals do not require a chat type.</div>
           ) : (
             <>
               <AppBreakdown rows={report.apps} measure={measure} />
               <Suspense fallback={<p role="status" className="py-16 text-center text-sm">Loading chart…</p>}>
-                <LocationSunburst rows={report.apps} measure={measure} colors={COLORS} />
+                <LocationSunburst rows={report.apps} measure={measure} />
               </Suspense>
             </>
           )}
         </ChartCard>
         <ChartCard title="Conversation location" subtitle="App vs Chat">
-          <ChartData rows={report.conversation_locations} measure={measure} />
-          <ResponsiveContainer width="100%" height={260}>
-            <PieChart>
-              <Pie data={split} dataKey="value" nameKey="name" outerRadius={90} isAnimationActive={false}>
-                {split.map((row, i) => <Cell key={row.name} fill={COLORS[i % COLORS.length]} />)}
-              </Pie>
-              <Legend />
-              <Tooltip content={<ChartTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
+          <Donut slices={split} unit={measure} />
         </ChartCard>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

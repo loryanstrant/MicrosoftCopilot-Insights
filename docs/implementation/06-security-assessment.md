@@ -61,7 +61,7 @@ The application still uses a Graph client secret.
 | Model endpoint | HTTPS Azure hosts or explicitly allowed gateway suffixes; endpoint validation is not a guarantee about a gateway's privacy or downstream region |
 | Model output | Structured output, validated enums/scores and code-calculated arithmetic; model text is not executed. De-identification is an instruction and can fail |
 | Images | API/worker run as UID 10001. Docker build excludes local environment, scratch artefacts and dependencies not required at runtime. Inspect the exact built artefact and scan it before publication |
-| Network | Packaged Docker Compose publishes proxy ports only. API and database are not host-published. Source evaluation Compose exposes plain HTTP and loopback PostgreSQL and is a different layout |
+| Network | Packaged Docker Compose publishes only the API at `127.0.0.1:8005` by default. The implementer supplies HTTPS and restricts any private bind to the proxy. The database has no host port. Source evaluation Compose exposes plain HTTP and loopback PostgreSQL and is a different layout |
 
 The source references are `api/auth.py`, `api/redact.py`, `api/main.py`,
 `api/routers/auth.py`, `shared/config.py`, `shared/crypto.py`, `shared/llm.py`,
@@ -80,7 +80,7 @@ They are enduring risk topics, not a claim that the inherited 1.0 assessment ran
 | S2 | Database/network exposure: verify no database host port in the packaged layout; protect host networking. Azure private-network claims require deployment verification |
 | S3 | Key custody: plaintext Docker `.env` and host access can expose data and keys together. Restrict permissions, encrypt host/backups and use a suitable secret-injection system |
 | S4 | Break-glass password/throttling: store a generated password securely; process-local counters are not a distributed defence |
-| S5 | Ingress: proxy ports can bind all host interfaces. Restrict access to approved networks and use a trusted certificate before real-data use |
+| S5 | Ingress: never expose the API HTTP backend to users or the internet. Configure your own trusted HTTPS proxy; explicitly restrict private binds and forwarding headers to the trusted chain |
 | S6 | Browser-token theft: tokens remain in local storage; CSP is defence in depth, not proof against XSS |
 | S7 | API exposure: production docs are disabled; all endpoints still need appropriate access control |
 | S8 | Container isolation: non-root processes do not protect against a compromised Docker host or socket |

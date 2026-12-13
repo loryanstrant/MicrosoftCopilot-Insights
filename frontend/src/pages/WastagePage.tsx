@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api/client";
+import { useSpecialistReport } from "./useSpecialistReport";
 import type { FindingRow } from "../api/types";
-import EmptyState from "../components/EmptyState";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import SourceNote from "../components/SourceNote";
 import TaskDrawer from "../components/TaskDrawer";
-import { filterDeps, metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters } from "../filters/FiltersContext";
 import { fmtCreditsMoney } from "../lib/format";
 import { FINDING_KIND, SEVERITY } from "../lib/kinds";
 import { UNAVAILABLE, UNAVAILABLE_HINT, reportableFindings, unavailableNote } from "../lib/promptsOnly";
@@ -108,42 +107,15 @@ export function FindingCard({
 
 export default function WastagePage() {
   const filters = useFilters();
-  const [rows, setRows] = useState<FindingRow[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const query = metricsQuery(filters);
+  const licences = useSpecialistReport<FindingRow[]>(`/metrics/findings/licences${query}`, "licence findings");
+  const cowork = useSpecialistReport<FindingRow[]>(`/metrics/findings${query}`, "Cowork findings");
+  const complete = !!licences.data && !!cowork.data;
+  const rows = useMemo(() => reportableFindings([
+    ...(licences.data ?? []), ...(cowork.data ?? []),
+  ]), [licences.data, cowork.data]);
   const [schedule, setSchedule] = useState<string | null>(null);
   const [task, setTask] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      // Two routes, because the two halves of this page answer over different
-      // populations: the stored findings are about Cowork schedules and runs,
-      // and the licence count is every Copilot app
-      // (`api/routers/metrics.py::get_unused_licence_finding`). Settled rather
-      // than all, so one of them failing does not blank the other.
-      const [licences, cowork] = await Promise.allSettled([
-        api<FindingRow[]>(`/metrics/findings/licences${metricsQuery(filters)}`),
-        api<FindingRow[]>(`/metrics/findings${metricsQuery(filters)}`),
-      ]);
-      if (!alive) return;
-      // Filtered here, at the one place the rows enter the page, rather than in
-      // each section: the count of things to look at, the high-priority count,
-      // the people figure and the credits note all read `rows`, and a retired
-      // empty-runs finding left in from before the approved cleanup would show
-      // up in every one of them.
-      setRows(
-        reportableFindings([
-          ...(licences.status === "fulfilled" ? licences.value : []),
-          ...(cowork.status === "fulfilled" ? cowork.value : []),
-        ]),
-      );
-      setLoaded(true);
-    })();
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterDeps(filters)]);
 
   const grouped = useMemo(() => {
     const m = new Map<FindingRow["kind"], FindingRow[]>();
@@ -162,12 +134,8 @@ export default function WastagePage() {
       <div>
         <h1 className="text-2xl font-bold">Wastage</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Where Cowork is doing work nobody needs, or people are fighting it: schedules
-          running far more often than anyone reads them, runs at 3am, the same approval
-          clicked through again and
-          again. Plus the Copilot licences nobody is using, which is the one figure here
-          that counts <span className="font-medium">every</span> Copilot app rather than
-          Cowork alone. Each comes with the evidence and a suggested change.
+          Review frequent schedules, off-hours runs and repeated approvals in Cowork.
+          These are signals to investigate, not proof of waste. Licence findings cover all Copilot apps.
         </p>
       </div>
 
@@ -188,9 +156,10 @@ export default function WastagePage() {
 
       <FilterBar appScope="cowork" subject="findings" />
 
-      <EmptyState show={loaded && rows.length === 0 && filters.activeCount === 0} />
+      {licences.status}
+      {cowork.status}
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {complete && rows.length > 0 && <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard label="Things to look at" info="Findings where effort or money may be going to waste: Copilot licences nobody is using, plus Cowork schedules that run very often or overnight, approvals clicked one at a time, tasks left waiting, and duplicate schedules." value={rows.length} hint={`Across ${people} ${people === 1 ? "person" : "people"}`} />
         <KpiCard
           label="High priority" info="Findings with the most to gain: a quarter or more of the licences in this selection going unused, or the same approval allowed one at a time 10 or more times in a single task."
@@ -203,11 +172,11 @@ export default function WastagePage() {
           value={UNAVAILABLE}
           hint={UNAVAILABLE_HINT}
         />
-        <KpiCard label="Approvals clicked one at a time" info="Times someone allowed an action just once, in tasks where the same approval was asked again and again. Choosing “always allow” would save the clicks." value={oneAtATime.toLocaleString()} hint="In the flagged cases" />
-      </div>
+        <KpiCard label="Approvals clicked one at a time" info="Times someone allowed an action just once, in tasks where the same approval was asked again and again." value={oneAtATime.toLocaleString()} hint="In the flagged cases" />
+      </div>}
 
-      {loaded && rows.length === 0 && filters.activeCount > 0 && (
-        <div className="card p-6 text-sm text-slate-500 dark:text-slate-400">Nothing to flag for this selection.</div>
+      {complete && rows.length === 0 && (
+        <div className="card p-6 text-sm muted">No findings returned for this selection. Check collection coverage before drawing conclusions.</div>
       )}
 
       {rows.some((f) => f.credits != null && f.credits > 0) && (

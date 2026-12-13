@@ -5,15 +5,15 @@ import { init, use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { copilotAppName } from "../lib/copilotApps";
 import { useTheme } from "../theme/ThemeContext";
+import { appStyleIndices, chartTheme, CHART_COLORS, styleColor } from "./chartTheme";
 import type { LocationCount, LocationMeasure } from "./LocationCharts";
 
 // The Reporter's click-to-drill sunburst is not a Recharts chart type.
 use([SunburstChart, TooltipComponent, CanvasRenderer]);
 
-export default function LocationSunburst({ rows, measure, colors }: {
+export default function LocationSunburst({ rows, measure }: {
   rows: (LocationCount & { chat_type: string })[];
   measure: LocationMeasure;
-  colors: readonly string[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
@@ -28,32 +28,46 @@ export default function LocationSunburst({ rows, measure, colors }: {
       if (!children) apps.set(row.name, children = []);
       children.push({ name: row.chat_type, value: row[measure] });
     }
+    const names = [...apps.keys()].map(copilotAppName);
+    const indices = appStyleIndices(names, names);
+    const { surface, textStyle, grid } = chartTheme(node);
     chart.setOption({
-      textStyle: { color: theme === "dark" ? "#94a3b8" : "#475569", fontFamily: "inherit" },
+      textStyle,
+      darkMode: theme === "dark",
       tooltip: {
         trigger: "item",
+        confine: true,
+        textStyle,
+        borderColor: grid,
+        backgroundColor: surface,
         // Render app names as text, not interpolated HTML.
         renderMode: "richText",
-        formatter: "{b}: {c}",
+        formatter: `{b}: {c} ${measure}`,
       },
       series: [{
         type: "sunburst",
         radius: [0, "92%"],
-        data: [...apps].map(([name, children], i) => ({ id: name, name: copilotAppName(name), children, itemStyle: { color: colors[i % colors.length] } })),
+        data: [...apps].map(([id, children], i) => {
+          const name = names[i];
+          const slot = indices.get(name) ?? -1;
+          return { id, name, children, itemStyle: { color: slot < 0 ? CHART_COLORS[i % CHART_COLORS.length] : styleColor(slot) } };
+        }),
+        label: { minAngle: 14, fontSize: 12, color: textStyle.color, backgroundColor: surface, padding: 2 },
+        labelLayout: { hideOverlap: true },
         emphasis: { focus: "ancestor" },
         levels: [
           {},
-          { r0: "0%", r: "55%", label: { rotate: "tangential", fontSize: 11 } },
-          { r0: "55%", r: "80%", label: { fontSize: 10 } },
+          { r0: "0%", r: "55%", label: { rotate: "tangential" } },
+          { r0: "55%", r: "90%" },
         ],
-        itemStyle: { borderWidth: 2, borderColor: "rgba(255,255,255,0.25)" },
+        itemStyle: { borderWidth: 2, borderColor: surface },
       }],
       animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(node);
     return () => { observer.disconnect(); chart.dispose(); };
-  }, [rows, measure, colors, theme]);
+  }, [rows, measure, theme]);
 
-  return <div aria-hidden="true" ref={ref} style={{ width: "100%", height: 340 }} />;
+  return <div aria-hidden="true" ref={ref} className="aspect-square max-h-80 w-full" />;
 }

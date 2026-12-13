@@ -11,7 +11,8 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
   NAV_OPEN_KEY,
-  landingPath,
+  type NavAudience,
+  searchReports,
   navSections,
   readOpenSections,
   sectionForPath,
@@ -22,12 +23,36 @@ import SvgDefs from "./SvgDefs";
 
 function navClass({ isActive }: { isActive: boolean }, nested = false): string {
   return [
-    "block rounded-lg px-3 py-2 font-normal transition-colors",
+    "flex items-center gap-2 rounded-lg px-2 py-2 font-medium transition-colors",
     nested ? "text-[13px]" : "text-sm",
     isActive
       ? "bg-brand-600 text-white"
-      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white",
+      : "text-slate-900 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white",
   ].join(" ");
+}
+
+const icons: Record<string, string> = {
+  "/overview": "M2 10 10 2l8 8M4 8v10h4v-6h4v6h4V8",
+  "/adoption": "M2 17a5 5 0 0 1 10 0M10 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 3a3 3 0 1 1 0 6q6 0 6 6",
+  "/prompt-quality": "M2 2h16v16H2zM2 11h4l2-6 4 10 2-5h4",
+  "/cost-summary": "M2 2v16h16M5 14l4-4 3 2 6-7",
+  "/outcomes": "M3 18V2l7 2 7-2v9l-7 2-7-2",
+  "/licences": "M2 4h16v12H2zM2 8h16M13 12h2",
+  "/me": "M14 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 18a7 7 0 0 1 14 0",
+  "/run-history": "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5v5l4 2",
+  "/help": "M6 6a4 4 0 1 1 6 3.5Q10 11 10 13M10 16v1",
+  "/about": "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 9v5M10 6v.5",
+  adoption: "M2 4h2m3 0h11M2 10h2m3 0h11M2 16h2m3 0h11",
+  cowork: "M2 6h16v11H2zM7 6V3h6v3M2 9l8 3 8-3",
+  administration: "M2 5h16M2 15h16M6 2v6m8 4v6",
+  search: "M9 15a6 6 0 1 1 0-12 6 6 0 1 1 0 12M13 13l5 5",
+};
+
+function NavIcon({ name }: { name: string }) {
+  return <svg aria-hidden width="16" height="16" viewBox="0 0 20 20" className="shrink-0"
+    fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+    <path d={icons[name] ?? "M4 2h9l3 3v13H4z"} />
+  </svg>;
 }
 
 function BrandMark() {
@@ -63,12 +88,14 @@ function loadOpen(): Record<string, boolean> {
 }
 
 function NavSectionToggle({
+  icon,
   label,
   open,
   here,
   controls,
   onToggle,
 }: {
+  icon: string;
   label: string;
   open: boolean;
   here: boolean;
@@ -86,22 +113,11 @@ function NavSectionToggle({
         e.stopPropagation();
         onToggle();
       }}
-      className={[
-        "mt-2 flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2",
-        "border-slate-200 bg-slate-100 text-left text-sm font-semibold text-slate-700 transition-colors",
-        "hover:bg-slate-200 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600",
-      ].join(" ")}
+      className={`${navClass({ isActive: false })} w-full text-left`}
     >
-      <span className="flex min-w-0 items-center gap-1.5">
-        {/* A triangle that points down when the section is open and along when
-            it is shut: the state is a shape, never a colour. */}
-        <span aria-hidden>{open ? "▾" : "▸"}</span>
-        <span className="truncate">{label}</span>
-      </span>
-      {/* The headings used to carry a count of the pages inside. It told the
-          reader nothing he wanted — he knows what Adoption holds once he has
-          opened it — so the only thing on the right now is the mark saying the
-          page on screen is folded away in here. */}
+      <NavIcon name={icon} />
+      <span className="flex-1">{label}</span>
+      <span aria-hidden>{open ? "▾" : "▸"}</span>
       {here && !open && (
         <span className="flex shrink-0 items-center gap-1">
           <span aria-hidden title="The page you are on is in here">
@@ -114,13 +130,10 @@ function NavSectionToggle({
   );
 }
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default function Layout({ children, audience }: { children: ReactNode; audience: NavAudience }) {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
   const hasCustomerBranding = useHasCustomerBranding();
-  const canViewOrg = user?.can_view_org ?? false;
-  const canViewExec = user?.can_view_exec ?? false;
-  const hasPersonal = user?.has_personal_view ?? false;
   const primaryName = user?.display_name ?? user?.upn ?? user?.username;
   const identifier = user?.upn ?? user?.username;
   // Below md the sidebar isn't there to share a row with main any more — it
@@ -131,25 +144,28 @@ export default function Layout({ children }: { children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
 
-  // With every role switched on the menu was thirty-six rows long and ran off
-  // the bottom of the screen. Folded, it is about a dozen: one row per section,
-  // plus the one-page sections shown as plain links.
-  const audience = useMemo(
-    () => ({
-      hasPersonal,
-      canViewExec,
-      canViewOrg,
-      isAdmin: user?.role === "admin",
-    }),
-    [hasPersonal, canViewExec, canViewOrg, user?.role],
-  );
   const sections = useMemo(() => navSections(audience), [audience]);
-  // "/" shows the landing page in place rather than redirecting to it, so the
-  // address alone does not say which page is on screen.
-  const activeSection = sectionForPath(
-    sections,
-    pathname === "/" ? landingPath(audience) : pathname,
-  );
+  const activeSection = sectionForPath(sections, pathname);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const results = searchReports(sections, query);
+  const openSearch = useCallback(() => {
+    setQuery("");
+    dialog.current?.showModal();
+    searchInput.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !e.altKey) {
+        e.preventDefault();
+        if (!dialog.current?.open) openSearch();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [openSearch]);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(loadOpen);
   const arrivedFrom = useRef<string | null>(null);
 
@@ -195,9 +211,10 @@ export default function Layout({ children }: { children: ReactNode }) {
   // Without that, dismissing it leaves focus on an element that has just slid
   // off screen, and the next Tab starts again from the top of the document.
   const closeNav = useCallback(() => {
+    if (!mobileNavOpen) return;
     setMobileNavOpen(false);
-    toggleRef.current?.focus();
-  }, []);
+    requestAnimationFrame(() => toggleRef.current?.focus());
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     const main = mainRef.current;
@@ -211,7 +228,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     main?.setAttribute("inert", "");
     drawerRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeNav();
+      if (e.key === "Escape" && !dialog.current?.open) closeNav();
     };
     // Widening past the breakpoint puts the sidebar back in the row, where an
     // "open drawer" is a state that no longer means anything.
@@ -229,7 +246,25 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex h-dvh min-h-0 flex-col overflow-clip md:flex-row">
       <SvgDefs />
-      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700 md:hidden">
+      <dialog ref={dialog} aria-label="Search reports" onClose={() => setQuery("")}
+        className="m-auto w-[min(30rem,92vw)] rounded-xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-slate-900/40 dark:bg-slate-800 dark:text-white">
+        <div className="flex items-center gap-3">
+          <input ref={searchInput} className="input min-w-0 flex-1" type="text" aria-label="Search reports"
+            placeholder="Search reports" value={query} onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              const first = dialog.current?.querySelector("a");
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) first?.click();
+              if (e.key === "ArrowDown") first?.focus();
+            }} />
+          <button type="button" aria-label="Close search" className="p-2" onClick={() => dialog.current?.close()}>✕</button>
+        </div>
+        <div className="mt-3 max-h-[55dvh] overflow-y-auto p-1">
+          {!results.length && <p role="status">No matching reports</p>}
+          {results.map((item) => <NavLink key={item.to} to={item.to} className={navClass}
+            onClick={() => { dialog.current?.close(); closeNav(); }}>{item.label}</NavLink>)}
+        </div>
+      </dialog>
+      <header className={`flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700 md:hidden ${mobileNavOpen ? "invisible" : ""}`}>
         <button
           type="button"
           ref={toggleRef}
@@ -258,8 +293,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         id="app-sidebar"
         ref={drawerRef}
         tabIndex={-1}
-        className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white shadow-xl transition-transform duration-200 dark:border-slate-700 dark:bg-slate-800 md:static md:z-auto md:translate-x-0 md:shadow-none md:transition-none ${
-          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        aria-label="Sidebar"
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 max-w-[90vw] shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800 md:static md:visible md:z-auto md:shadow-none ${
+          mobileNavOpen ? "visible" : "invisible"
         }`}
       >
         {/* The customer's own logo, above the product mark and separated from
@@ -271,7 +307,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <CustomerLogo placement="sidebar" />
           </div>
         )}
-        <div className="flex items-center gap-3 px-5 py-5">
+        <div className="flex items-center gap-3 px-4 py-4">
           <BrandMark />
           <div>
             <div className="text-sm font-semibold text-brand-600 dark:text-brand-500">
@@ -281,19 +317,27 @@ export default function Layout({ children }: { children: ReactNode }) {
               Insights
             </div>
           </div>
+          <button type="button" aria-label="Close navigation" onClick={closeNav} className="ml-auto p-1 md:hidden">✕</button>
         </div>
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3" onClick={closeNav}>
+        <button type="button" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
+          className="mx-3 flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+          onClick={openSearch}>
+          <NavIcon name="search" /> Search reports <kbd className="ml-auto text-xs">Ctrl K</kbd>
+        </button>
+        <nav aria-label="Reports" className="min-h-48 flex-1 space-y-1 overflow-y-auto px-3 pb-3" onClick={(e) => {
+          if ((e.target as Element).closest("a")) closeNav();
+        }}>
           {sections.map((section) => {
-            // A heading over a single page hides nothing and costs a click to
-            // get past — Your coaching and About are one page each — so those
-            // are shown as the link itself, under no heading at all.
-            if (section.items.length === 1) {
-              const only = section.items[0];
+            const heading = section.heading && <h2 className="px-2 pb-2 pt-6 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">{section.heading}</h2>;
+            if (section.id === "organisation" || section.items.length === 1) {
               return (
-                <div key={section.id} className="pt-4">
-                  <NavLink to={only.to} className={navClass}>
-                    {only.label}
-                  </NavLink>
+                <div key={section.id} className="space-y-1">
+                  {heading}
+                  {section.items.map((item) => (
+                    <NavLink key={item.to} to={item.to} className={navClass}>
+                      <NavIcon name={item.to} />{item.label}
+                    </NavLink>
+                  ))}
                 </div>
               );
             }
@@ -301,7 +345,9 @@ export default function Layout({ children }: { children: ReactNode }) {
             const panelId = `nav-section-${section.id}`;
             return (
               <div key={section.id}>
+                {heading}
                 <NavSectionToggle
+                  icon={section.id}
                   label={section.label}
                   open={open}
                   here={section.id === activeSection}
@@ -321,7 +367,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="shrink-0 space-y-3 border-t border-slate-200 px-4 py-4 text-sm dark:border-slate-700">
+        <div className="shrink-0 space-y-3 border-t border-slate-200 px-3 py-3 text-sm dark:border-slate-700">
           <button
             onClick={toggle}
             className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
@@ -329,7 +375,11 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span>{theme === "dark" ? "Dark" : "Light"} mode</span>
             <span aria-hidden>{theme === "dark" ? "🌙" : "☀️"}</span>
           </button>
-          <div>
+          <div className="flex items-center gap-2">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 dark:bg-slate-700 dark:text-brand-300">
+              {primaryName?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
             <div
               className="truncate font-medium text-slate-800 dark:text-slate-100"
               title={primaryName}
@@ -348,12 +398,13 @@ export default function Layout({ children }: { children: ReactNode }) {
                 {identifier}
               </div>
             )}
-            <div className="mb-3 mt-1 text-xs uppercase tracking-wide text-slate-400">
+            <div className="text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">
               {user?.role}
+            </div>
             </div>
             <button
               onClick={logout}
-              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="shrink-0 rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               Sign out
             </button>

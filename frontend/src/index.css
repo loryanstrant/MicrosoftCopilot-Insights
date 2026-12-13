@@ -56,6 +56,100 @@ body {
   @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100;
 }
 
+:root {
+  --chart-surface: #fff;
+  --chart-text: #475569;
+  --chart-grid: #cbd5e1;
+  --chart-track: #e2e8f0;
+  --chart-accent: #0072b2;
+}
+.dark {
+  --chart-surface: #1e293b;
+  --chart-text: #cbd5e1;
+  --chart-grid: #475569;
+  --chart-track: #334155;
+  --chart-accent: #56b4e9;
+}
+
+.recharts-responsive-container {
+  min-width: 0;
+  max-width: 100%;
+}
+.recharts-wrapper :is(.recharts-cartesian-axis-tick-value, .recharts-polar-angle-axis-tick-value, .recharts-polar-radius-axis-tick-value) {
+  fill: var(--chart-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.recharts-wrapper :is(.recharts-cartesian-grid line, .recharts-polar-grid polygon, .recharts-polar-grid line, .recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line) {
+  stroke: var(--chart-grid);
+}
+.recharts-wrapper .recharts-default-legend {
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.recharts-default-legend .recharts-legend-item-text {
+  /* Recharts sets inline text colours from the series, including yellow. */
+  color: var(--chart-text) !important;
+}
+.comparison-bars {
+  container-type: inline-size;
+}
+.comparison-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+.comparison-track {
+  grid-area: 2 / 1 / auto / -1;
+  background: var(--chart-track);
+  border-radius: 2px;
+  overflow: hidden;
+  height: 0.5rem;
+}
+.comparison-track > span {
+  display: block;
+  height: 100%;
+  background: var(--chart-accent);
+}
+@container (min-width: 24rem) {
+  .comparison-row {
+    grid-template-columns: 32% minmax(0, 1fr) 9rem;
+  }
+  .comparison-track {
+    grid-area: auto;
+  }
+}
+
+/* Keep the existing table scroll owners, sticky headers and sort controls. */
+.card:has(table, .recharts-responsive-container),
+.card :is(.overflow-auto, .overflow-x-auto):has(> table) {
+  min-width: 0;
+  max-width: 100%;
+}
+.card table {
+  font-variant-numeric: tabular-nums;
+}
+.card table thead th {
+  color: var(--chart-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.card table thead :is(th, button) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.card table :is(th, td).py-3 {
+  padding-block: 0.5rem;
+}
+.card table :is(th, td).px-3 {
+  padding-inline: 0.75rem;
+}
+.card table tbody tr:focus-within {
+  outline: 2px solid var(--chart-accent);
+  outline-offset: -2px;
+}
+
 @layer components {
   .card {
     @apply rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800;

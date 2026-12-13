@@ -163,6 +163,17 @@ async def get_exec_adoption(
     return await metrics.exec_adoption(session, f=metrics.exec_filter(f))
 
 
+@exec_router.get("/adoption/cohorts")
+async def get_exec_cohorts(
+    scope: Literal["all", "cowork"] = "all",
+    f: TaskFilter = Depends(get_filters),
+    session: AsyncSession = Depends(get_session),
+):
+    from api.adoption import cohorts
+
+    return await cohorts(session, f=metrics.exec_filter(f), scope=scope)
+
+
 @exec_router.get("/costs")
 async def get_exec_costs(
     f: TaskFilter = Depends(get_filters), session: AsyncSession = Depends(get_session)

@@ -216,6 +216,29 @@ async def test_seed_is_repeatable_on_the_same_day():
     assert first == second
 
 
+async def test_decision_preview_history_and_coaching():
+    from api.adoption import cohorts
+    from api.metrics import TaskFilter
+    from shared.models import LicenseSnapshot, LicenseAssignment, ConversationAnalysis
+
+    await seed_demo.seed(reset=True)
+    async with SessionLocal() as s:
+        for scope in ("all", "cowork"):
+            data = await cohorts(s, f=TaskFilter(), scope=scope)
+            total = data["total"]
+            assert total["assigned"] == 22 and 0 < total["regular"] < total["active"] < 22
+            assert data["transitions"]["newly_activated"] >= 1
+            assert data["transitions"]["lapsing"] >= 1
+            assert data["snapshot_date"] == data["date_to"]
+        assert await s.scalar(select(ConversationAnalysis.conversation_id).where(
+            ConversationAnalysis.conversation_id.like("demo-review-%"),
+            ConversationAnalysis.scored.is_(True)))
+    assert await _count(LicenseSnapshot) == seed_demo.DAYS
+    await seed_demo.clear()
+    assert not await _count(LicenseAssignment)
+    assert not await _count(LicenseSnapshot)
+
+
 async def test_reset_and_clear_leave_real_data_alone():
     await _real_rows()
     await seed_demo.seed(reset=True)

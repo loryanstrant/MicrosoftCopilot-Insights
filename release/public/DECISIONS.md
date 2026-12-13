@@ -41,6 +41,13 @@ response duration. Credits and Azure currency spend are not two additive bills.
 No role permits response retention. Coaching and governance signals support
 self-improvement and adoption, never employee performance management.
 
+## Implementer-managed HTTPS
+
+The 0.1.2 preview supplies API, worker and PostgreSQL only. Implementers own
+the reverse proxy, trusted certificate and restricted backend route. Older
+0.1.1 downloads and image versions are historical and unchanged. Installing
+new code does not qualify an old-to-new migration.
+
 ## Container image delivery
 
 A dedicated manual GitHub workflow publishes only the accepted preview images to
@@ -60,3 +67,10 @@ See [deployment](docs/deploy.md), [privacy and data](docs/implementation/07-priv
 [two-source operations](docs/implementation/dual-source-operations.md),
 [credit source contract](docs/sources/copilot-credits.md) and
 [release preparation](release/README.md).
+
+## Implementer-managed reverse proxy
+
+Current source removes the supplied Caddy image and installer proxy/certificate
+provisioning. New packages contain API, worker and PostgreSQL only; HTTPS and
+restricted backend access belong to the implementer. Legacy installations need
+an explicit, backed-up migration. Existing published artefacts are unchanged.

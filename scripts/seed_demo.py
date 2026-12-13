@@ -76,6 +76,8 @@ from shared.models import (
     EntraUser,
     JobRun,
     LicenseCount,
+    LicenseAssignment,
+    LicenseSnapshot,
     LicensedUser,
     Message,
     MessageAnalysis,
@@ -246,6 +248,11 @@ async def _seed_license_counts(session, today: date) -> int:
     through that function, because there is no live Graph response here for
     it to run over.
     """
+    # Roll out the final five seats to Legal and the four quiet holders.
+    roster = sorted(
+        ((uid, department) for uid, _, _, department, *_ in _PERSONAS if uid not in _UNLICENSED),
+        key=lambda pair: (pair[0] in _CHAT_SILENT, pair[0] == "user-12"),
+    )
     count = 0
     for offset in range(DAYS):
         day = today - timedelta(days=DAYS - 1 - offset)
@@ -254,6 +261,11 @@ async def _seed_license_counts(session, today: date) -> int:
         main_allocated = 14 if ratio < 0.15 else 15 if ratio < 0.40 else 16 if ratio < 0.70 else 17
         sales_enabled = 5 if ratio < 0.55 else 6
         sales_allocated = 3 if ratio < 0.20 else 4 if ratio < 0.65 else 5
+        session.add(LicenseSnapshot(recorded_date=day, tenant_id=DOMAIN,
+                                    captured_at=datetime.combine(day, time(), timezone.utc)))
+        for uid, department in roster[:main_allocated + sales_allocated]:
+            session.add(LicenseAssignment(recorded_date=day, tenant_id=DOMAIN,
+                                          user_id=uid, department=department))
         for (sku_id, sku_name), enabled, allocated in (
             (_LICENCE_SKUS[0], main_enabled, main_allocated),
             (_LICENCE_SKUS[1], sales_enabled, sales_allocated),
@@ -1946,7 +1958,27 @@ def _generate(today: date, rng: random.Random) -> list[dict]:
     messages: list[dict] = []
     n = 0
 
+    # Fixed weekly work keeps transitions visible across weekday and RNG changes.
+    # Operations starts a workbook review, Finance stops after the previous month.
+    reviews = {
+        "user-14": [(4, "Summarise"), (11, "help with")],
+        "user-16": [(4, "Build a budget"), (11, "Find every contract"),
+                    (18, "Prepare a briefing"), (25, "Analyse the customer")],
+        "user-20": [(32, "Summarise"), (39, "Reconcile"), (46, "Build a budget"),
+                    (53, "Find every contract")],
+    }
+    for uid, work in reviews.items():
+        for age, prefix in work:
+            day = today - timedelta(days=age)
+            while day.weekday() >= 5:
+                day -= timedelta(days=1)
+            brief, follows, _ = next(item for item in _BRIEFS if item[0].startswith(prefix))
+            messages += _build_task(rng, f"demo-review-{uid}-{age}", uid,
+                                    _local(day, time(11)), brief, follows)
+
     for uid in _active_persona_ids():
+        if uid in reviews:
+            continue
         rate = _ENGAGEMENT.get(uid, 1.0) / 14
         for offset in range(DAYS):
             day = start + timedelta(days=offset)
@@ -2026,12 +2058,16 @@ def _generate(today: date, rng: random.Random) -> list[dict]:
     average = sum(_ENGAGEMENT.values()) / len(_ENGAGEMENT)
     c = 0
     for uid in _chat_persona_ids():
+        if uid in reviews:
+            continue
         weight = min(2.0, max(0.4, _ENGAGEMENT.get(uid, 1.0) / average))
         for suffix, per_fortnight in _CHAT_APPS:
             rate = per_fortnight * weight / 10  # ten weekdays in a fortnight
             pool = _CHAT_PROMPTS[suffix]
             for offset in range(DAYS):
                 day = start + timedelta(days=offset)
+                if uid == "user-12" and offset < 16:
+                    continue
                 if day.weekday() >= 5:
                     continue
                 # The whole number of conversations, plus the fractional part as
@@ -2117,6 +2153,8 @@ async def _clear_demo_rows(session) -> None:
         CollectionCoverage.user_id.like(f"{DEMO_USER_PREFIX}%")
     ))
     await _delete_demo_job_runs(session)
+    for model in (LicenseAssignment, LicenseSnapshot):
+        await session.execute(delete(model).where(model.tenant_id == DOMAIN))
     # No id of its own to scope to, and no ``note`` column either: the marker
     # is the ``demo-`` prefix on ``sku_id`` that a real Graph subscription id
     # (a GUID) could never carry — see _seed_license_counts above.

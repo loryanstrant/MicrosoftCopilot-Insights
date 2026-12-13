@@ -9,7 +9,7 @@ installing it, not for a developer.
 |---|---|---|
 | You need | A Linux or Windows server with Docker | An Azure subscription and an administrator account on it |
 | What you get | Two containers and a PostgreSQL database on that one machine | A private PostgreSQL flexible server, two Container Apps, a Key Vault and a virtual network, in one resource group |
-| Reached at | The server's own address | The HTTPS address the deployment prints |
+| Reached at | Your own reverse proxy's trusted HTTPS address | The HTTPS address the deployment prints |
 | Follow | [2 Install on a server with Docker](install/02-install-with-docker.md) | [3 Install in Azure](install/03-install-in-azure.md) |
 
 **0.x public preview (0.1.1):** the approved scope is Docker-first, bounded Linux/amd64 pilots. The planned tag is `v0.1.1`, a prerelease, not stable; this guide does not establish published availability. Windows/Azure installation and the one-click Azure route remain unverified. Cross-version upgrades and large-tenant performance are not qualified. Public distribution includes a current-source snapshot, Docker ZIP and separately approved GHCR delivery of the same versioned images, without video or private Git history. See [container image delivery](../release/ghcr.md) for package links and pull commands. Stored data stays on your chosen host; analysis sends eligible prompts and metadata to the configured model deployment. Packaged Docker installation needs no host Python; the README's source quickstart needs host Python 3 and Docker Compose.
@@ -41,4 +41,4 @@ installing it, not for a developer.
 - What is stored, what is sent to a language model, and what the product must never be used for is
   in [docs/implementation/07-privacy-and-data.md](implementation/07-privacy-and-data.md).
 
-For packaged Docker installs use `install/docker/compose.yaml`, which publishes only the HTTPS proxy. Do not substitute the plain-HTTP source evaluation stack for this layout. Release preparation and its known limitations are documented in [release/README.md](../release/README.md).
+For packaged Docker installs use `install/docker/compose.yaml`, which publishes only the API on `127.0.0.1:8005` by default, with no database port. Supply your own HTTPS reverse proxy, certificates and restricted backend routing; see section 2. Do not substitute the plain-HTTP source evaluation stack for this layout. Release preparation and its known limitations are documented in [release/README.md](../release/README.md).

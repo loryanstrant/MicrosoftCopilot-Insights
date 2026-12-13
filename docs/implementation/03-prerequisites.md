@@ -11,7 +11,7 @@
 | 5 | Azure OpenAI / AI Foundry **model deployment** with an API key | Azure AI owner | Required for analysis, coaching, catalogue, opportunities and suggested prompts |
 | 6 | Entra **security groups**: admin, organisation view, report access | Identity admin | Strongly recommended |
 | 7 | **Cost Management Reader** on the subscriptions Copilot pay-as-you-go bills to | Azure owner | Optional (Azure spend) |
-| 8 | DNS name and TLS certificate if a custom domain is wanted | Network | Optional |
+| 8 | Implementer-managed HTTPS reverse proxy, DNS name and trusted TLS certificate for Docker | Network | Required for Docker sign-in |
 | 9 | Privacy and works-council approval (see [Privacy](07-privacy-and-data.md)) | Privacy / HR | Required before go-live |
 
 ## Microsoft 365
@@ -101,7 +101,7 @@ The containers make outbound HTTPS calls to:
 | `<resource>.openai.azure.com` / Foundry endpoint | Analysis |
 | Container registry | Image pulls |
 
-Inbound: HTTPS to the `api` app only. The worker has no ingress.
+Inbound: HTTPS through Azure ingress or the implementer-managed Docker reverse proxy only. Docker API publication defaults to loopback on port 8005; restrict any explicitly selected private bind address to the proxy. The worker and packaged database have no host ingress.
 
 ## People and time
 

@@ -20,38 +20,29 @@
 // wording as withheld rather than as missing; adding a check of our own here
 // would be a second opinion about access that could disagree with the first.
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { PersonalAnalysis, UserOption } from "../api/types";
 import DataTable, { type Column } from "../components/DataTable";
 import InfoTip from "../components/InfoTip";
 import TaskDrawer from "../components/TaskDrawer";
-import { useFilters } from "../filters/FiltersContext";
+import { useFilters, useJourney } from "../filters/FiltersContext";
+import { ReportLink, ReportNavigation } from "../filters/ReportNavigation";
 import { frameworkVersions } from "../lib/analysis";
 import { YourCoaching } from "./PersonalPage";
-
-/** The person the page is about, as a query parameter.
- *
- *  In the address rather than in component state so that the link on Prompt
- *  quality's people table can name somebody, the reader can send the page to a
- *  colleague, and Back walks the people they looked at instead of leaving the
- *  page altogether. */
-const PERSON_PARAM = "person";
 
 const PEOPLE_COLUMNS: Column<UserOption>[] = [
   {
     key: "name",
     header: "Person",
     accessor: (r) => r.name,
-    // The name is the link, so the chooser is usable from the keyboard and the
-    // browser shows where a row goes before it is followed.
     render: (r) => (
-      <Link
-        to={`?${PERSON_PARAM}=${encodeURIComponent(r.id)}`}
+      <ReportLink
+        to="/people-coaching" person={r.id}
         className="whitespace-nowrap font-medium text-brand-600 hover:underline dark:text-brand-400"
       >
         {r.name}
-      </Link>
+      </ReportLink>
     ),
   },
   { key: "department", header: "Department", accessor: (r) => r.department ?? "", filter: "select" },
@@ -79,10 +70,11 @@ function usePeople(): UserOption[] | null {
 }
 
 export default function PeopleCoachingPage() {
-  const [params, setParams] = useSearchParams();
+  const { visit, go } = useJourney();
   const people = usePeople();
-  const chosenId = params.get(PERSON_PARAM);
-  const [analysis, setAnalysis] = useState<PersonalAnalysis | null>(null);
+  const chosenId = visit.person;
+  const [result, setAnalysis] = useState<{ id: string; data: PersonalAnalysis } | null>(null);
+  const analysis = result && result.id === chosenId ? result.data : null;
   const [failed, setFailed] = useState(false);
   const [task, setTask] = useState<string | null>(null);
   // Null until somebody is chosen and their coaching has loaded, and null after
@@ -117,7 +109,7 @@ export default function PeopleCoachingPage() {
     setAnalysis(null);
     setFailed(false);
     api<PersonalAnalysis>(`/metrics/personal/${encodeURIComponent(chosen.id)}/analysis`)
-      .then((d) => !cancelled && setAnalysis(d))
+      .then((data) => !cancelled && setAnalysis({ id: chosen.id, data }))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
@@ -142,6 +134,7 @@ export default function PeopleCoachingPage() {
           name, and the whole-organisation figures live on Prompt quality, where
           the bar does work. */}
       <div className="card p-5 text-sm text-slate-600 dark:text-slate-300">
+        <ReportNavigation />
         <p>
           Coaching covers everything collected for the person, from every Copilot app, whatever is
           chosen in the filters on other pages.{" "}
@@ -232,7 +225,7 @@ export default function PeopleCoachingPage() {
             </div>
             <button
               type="button"
-              onClick={() => setParams({}, { replace: true })}
+              onClick={() => go("/people-coaching")}
               className="btn-secondary whitespace-nowrap"
             >
               Clear

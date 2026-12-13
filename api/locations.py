@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.metrics import _clean
 from api.usage import AppFilter, _message_query
-from shared.copilot_apps import APP_NAMES, REPORT_EXCLUDED_APP_SUFFIXES, app_class, report_app_name, report_app_sql
+from shared.copilot_apps import SAFE_USAGE_APP_NAMES, REPORT_EXCLUDED_APP_SUFFIXES, app_class, report_app_name, report_app_sql
 from shared.models import EntraUser, Message
 from shared.researcher import message_app_label
 
@@ -32,10 +32,8 @@ _CHAT_TYPE = case(
 )
 _APP = report_app_sql(case(
     (_APP_KEY.in_(("bizchat", "webchat", "privatechat")), "Copilot Chat"),
-    *[(_APP_KEY == name.lower(), label) for name, label in APP_NAMES.items()
+    *[(_APP_KEY == name.lower(), label) for name, label in SAFE_USAGE_APP_NAMES.items()
       if name not in {"BizChat", "WebChat"}],
-    (_APP_KEY == "vivaengage", "Viva Engage"),
-    (_APP_KEY == "officecopilotsearchanswer", "Copilot Search"),
     else_=func.coalesce(func.nullif(_APP_SUFFIX, ""), "Unknown"),
 ))
 # Missing app metadata is not a chart group, but Usage still labels it Unknown.

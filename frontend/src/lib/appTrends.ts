@@ -13,7 +13,11 @@ export type TrendPoint = {
   isolatedConversations: number | null;
 };
 
-export function appTrendPanels(report: AppTrendReport, measure: AdoptionMeasure, sort: AppTrendSort) {
+export function appTrendPanels(report: AppTrendReport & {
+  apps?: { app_name: string; prompts: number; conversations: number }[];
+}, measure: AdoptionMeasure, sort: AppTrendSort) {
+  // A conversation can span months. Usage supplies distinct selection totals.
+  const totals = new Map(report.apps?.map(row => [row.app_name, row[measure]]));
   const byApp = new Map<string, Map<string, AppTrendReport["rows"][number]>>();
   for (const row of report.rows) {
     const months = byApp.get(row.app_name) ?? new Map();
@@ -56,6 +60,6 @@ export function appTrendPanels(report: AppTrendReport, measure: AdoptionMeasure,
         points[x].trend = Math.max(0, Math.round((yMean + slope * (x - xMean)) * 10) / 10);
       }
     }
-    return { app, points, total: [...months.values()].reduce((sum, row) => sum + row[measure], 0) };
+    return { app, points, total: totals.get(app) ?? [...months.values()].reduce((sum, row) => sum + row[measure], 0) };
   }).sort((a, b) => (sort === "usage" ? b.total - a.total : 0) || copilotAppName(a.app).localeCompare(copilotAppName(b.app)));
 }

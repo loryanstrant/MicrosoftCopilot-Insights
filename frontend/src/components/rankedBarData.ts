@@ -1,5 +1,29 @@
 export type RankedBar = { id: string; name: string; value: number };
 
+export type ComparisonRow = {
+  id: string;
+  name: string;
+  value: number | null;
+  members?: string[];
+  fill?: string;
+};
+
+export function comparisonRows(rows: ComparisonRow[], scale: number, ranked = true) {
+  const data = rows.map((row) => ({
+    ...row,
+    width: row.value == null || scale <= 0 ? null : Math.max(0, Math.min(100, row.value / scale * 100)),
+  }));
+  return ranked ? data.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity)) : data;
+}
+
+export function countShare(value: number, total: number) {
+  if (total <= 0) return value.toLocaleString();
+  const pct = value / total * 100;
+  const share = pct > 0 && pct < 0.1 ? "<0.1" : pct > 99.9 && pct < 100 ? ">99.9"
+    : pct.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return `${value.toLocaleString()} (${share}%)`;
+}
+
 export const GROUP_BAR_LIMIT = 10;
 export const PEOPLE_BAR_LIMIT = 15;
 

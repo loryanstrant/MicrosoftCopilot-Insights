@@ -37,3 +37,9 @@ the installation owner's decision.
 Windows/Azure installation and general large-tenant performance remain unverified
 for the Docker-first preview. No automated workflow in this document authorises
 publication, tenant access, a production deployment or a restart.
+
+Docker installation supplies no HTTPS proxy or certificates. The API backend binds
+loopback by default. If a remote/container proxy needs a private host bind, restrict
+that port to the proxy only and protect the HTTP transport. Configure trusted HTTPS,
+sanitised forwarding headers and the actual `TRUSTED_PROXY_HOPS` chain before sign-in.
+Never bypass certificate checks. See [Docker setup](docs/install/02-install-with-docker.md).

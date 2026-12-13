@@ -329,7 +329,8 @@ async def test_the_graph_client_sends_both_date_bounds_and_no_app_filter():
 
     seen: dict = {}
 
-    async def fake_paged(url, *, params=None):
+    async def fake_paged(url, *, params=None, require_complete=False):
+        assert require_complete
         seen.update(params or {})
         if False:  # pragma: no cover
             yield {}

@@ -6,6 +6,8 @@ import DataTable, { type Column } from "../components/DataTable";
 import ExportButton from "../components/ExportButton";
 import { fmtDate } from "../lib/format";
 import { eventOnlyActivity } from "../lib/contentAvailability";
+import { useReportState } from "../filters/FiltersContext";
+import { ReportNavigation, ReportLink } from "../filters/ReportNavigation";
 
 /**
  * The imported tenant directory.
@@ -18,8 +20,8 @@ export default function UsersPage() {
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [licensedOnly, setLicensedOnly] = useState(false);
-  const [upnExpanded, setUpnExpanded] = useState(false);
+  const [licensedOnly, setLicensedOnly] = useReportState("licensed", false);
+  const [upnExpanded, setUpnExpanded] = useReportState("expanded", false);
   const tableId = useId();
 
   useEffect(() => {
@@ -64,7 +66,9 @@ export default function UsersPage() {
       header: "Name",
       accessor: (u) => u.display_name,
       // Names wrap between words if they must (never mid-word).
-      render: (u) => <span className="block min-w-[7rem]">{u.display_name || "—"}</span>,
+      render: (u) => <span className="block min-w-[7rem]">{u.conversations && u.display_name
+        ? <ReportLink to="/people-coaching" person={u.user_id}>{u.display_name}</ReportLink>
+        : u.display_name || "—"}</span>,
     },
     {
       key: "user_principal_name",
@@ -173,6 +177,7 @@ export default function UsersPage() {
         read against each other. Filter any column to narrow the list.
       </p>
 
+      <ReportNavigation />
       {error && (
         <div className="card mb-5 p-5 text-sm text-amber-700 dark:text-amber-300">
           {error}

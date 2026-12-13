@@ -9,7 +9,7 @@ import ExportButton from "../components/ExportButton";
 import FilterBar from "../components/FilterBar";
 import KpiCard from "../components/KpiCard";
 import SourceNote from "../components/SourceNote";
-import { metricsQuery, useFilters } from "../filters/FiltersContext";
+import { metricsQuery, useFilters, useReportState } from "../filters/FiltersContext";
 import { copilotAppName } from "../lib/copilotApps";
 import { fmtDate } from "../lib/format";
 import { reportEligibilityNote, sourceAppRows, sourceComparisonApps, sourceComparisonQuery, sourceCount, sourceReadLabel, sourceReason, SOURCE_STATUS_OPTIONS, type SourceStatusFilter } from "../lib/sourceComparison";
@@ -44,8 +44,8 @@ export default function SourceComparisonPage() {
   const filters = useFilters();
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<SourceStatusFilter>("all");
+  const [search, setSearch] = useReportState("search", "");
+  const [status, setStatus] = useReportState<SourceStatusFilter>("status", "all");
   const query = sourceComparisonQuery(metricsQuery(filters));
   const key = `${query}|${attempt}`;
 
@@ -75,7 +75,7 @@ export default function SourceComparisonPage() {
       </header>
       <SourceNote>Prompts found in both sources count once. Audit events are not prompt counts.</SourceNote>
       <FilterBar subject="observed-prompts" appOptions={sourceComparisonApps(report?.app_options ?? [], filters.apps)} />
-      <p className="text-xs muted">Report dates use UTC. Date, person, department, manager, country, app and test-activity filters apply. Task type and chat type do not narrow this comparison.</p>
+      <p className="text-xs muted">Report dates use UTC. Date, person, department, manager, country, office, app and test-activity filters apply. Task type and chat type do not narrow this comparison.</p>
       {!current && <p role="status" className="card flex items-center gap-2 p-4 text-sm text-slate-600 dark:text-slate-300">
         <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent motion-reduce:animate-none" />
         Loading source comparison...
@@ -133,6 +133,13 @@ export default function SourceComparisonPage() {
           <h2 id="unresolved-heading" className="text-sm font-semibold text-slate-700 dark:text-slate-200">Unresolved activity</h2>
           <p className="text-sm">Audit events: <strong>{sourceCount(report.unresolved.events)}</strong>. Unresolved prompt candidates: <strong>{sourceCount(report.unresolved.candidates)}</strong>.</p>
           <p className="text-xs muted">These are separate measures. They are not added together or included in observed prompt totals. No prompt text or raw audit payload is shown or exported.</p>
+          {!!report.event_hosts?.length && <>
+            <h3 className="text-sm font-medium">Audit events without message references by recorded host</h3>
+            <p className="text-xs muted">Only in-scope events with a recognised host are shown, by audit event date. These are part of the unresolved events above, not additional prompts or conversations. Missing records do not rule out usage.</p>
+            <ul className="space-y-1 text-sm tabular-nums">
+              {report.event_hosts.map(({ app, events }) => <li key={app}><AppTrendLabel app={app} />: {sourceCount(events)}</li>)}
+            </ul>
+          </>}
           {report.unresolved.reasons.length > 0 && <DataTable rows={report.unresolved.reasons} getRowKey={(r) => r.reason} initialSort={{ key: "reason", dir: "asc" }} filterable showSortDirection columns={[
             { key: "reason", header: "Reason", accessor: (r) => sourceReason(r.reason), fill: true },
             { key: "count", header: "Prompt candidates", type: "number", align: "right", filterable: false, accessor: (r) => r.count, render: (r) => sourceCount(r.count) },

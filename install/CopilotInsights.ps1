@@ -176,25 +176,13 @@ function Save-State([hashtable]$State) {
 }
 
 # --- Talking to the dashboard ---------------------------------------------------
-Add-Type -TypeDefinition @'
-using System.Net;
-public static class CwiTls {
-    public static void TrustAll() { ServicePointManager.ServerCertificateValidationCallback = (s, c, ch, e) => true; }
-    public static void Reset() { ServicePointManager.ServerCertificateValidationCallback = null; }
-}
-'@
-
-# A Docker installation uses its own self-signed certificate until the
-# organisation supplies one, so calls to it skip certificate checks. Nothing
-# else does.
+# Public HTTPS certificates must validate against the operating-system trust store.
 function Invoke-Web([string]$Method, [string]$Url, $Body = $null, [string]$Token = '', [switch]$Insecure, [int]$TimeoutSec = 60) {
     $params = @{ Method = $Method; Uri = $Url; TimeoutSec = $TimeoutSec; UseBasicParsing = $true }
     if ($Token) { $params['Headers'] = @{ Authorization = "Bearer $Token" } }
     if ($null -ne $Body) { $params['Body'] = ($Body | ConvertTo-Json -Depth 6); $params['ContentType'] = 'application/json' }
-    if ($Insecure) {
-        if ($PSVersionTable.PSVersion.Major -ge 6) { $params['SkipCertificateCheck'] = $true } else { [CwiTls]::TrustAll() }
-    }
-    try { return Invoke-RestMethod @params } finally { if ($Insecure -and $PSVersionTable.PSVersion.Major -lt 6) { [CwiTls]::Reset() } }
+    if ($Insecure) { Stop-Setup 'Certificate validation cannot be bypassed. Configure a trusted HTTPS certificate on your reverse proxy.' }
+    return Invoke-RestMethod @params
 }
 function Get-WebError($Err) {
     # The response body (FastAPI's {"detail": ...}) is in ErrorDetails in both
@@ -225,15 +213,13 @@ function Connect-Dashboard([string]$Default) {
     while ($true) {
         $url = (Ask 'Address of the Copilot Insights dashboard' $Default).TrimEnd('/')
         if ($url -notmatch '^https?://') { $url = "https://$url" }
+        if (-not (Test-PublicOrigin $url)) { Warn 'Use an HTTPS origin without a path, query or user information.'; continue }
         $insecure = $false
-        $state = Get-State
-        if ($state -and $state.url -eq $url -and $state.self_signed) { $insecure = $true }
-        try { Invoke-Web GET "$url/health" -Insecure:$insecure -TimeoutSec 20 | Out-Null }
+        try { Invoke-Web GET "$url/health" -TimeoutSec 20 | Out-Null }
         catch {
-            if (-not $insecure) {
-                try { Invoke-Web GET "$url/health" -Insecure -TimeoutSec 20 | Out-Null; $insecure = $true } catch { }
-            }
-            if (-not $insecure) { Warn "Couldn't reach $url ($(Get-WebError $_))."; if (-not (Confirm-Choice 'Try another address?' $true)) { return $null }; continue }
+            Warn "Couldn't reach $url with a trusted certificate. Check your reverse proxy and DNS."
+            if (-not (Confirm-Choice 'Try another address?' $true)) { return $null }
+            continue
         }
         $user = Ask 'Dashboard administrator username' 'admin'
         $pass = Read-Secret 'Dashboard administrator password'
@@ -291,14 +277,30 @@ function Test-Docker {
     Ok 'Docker is running.'
 }
 
-function Test-PortFree([int]$Port) {
-    $listener = $null
-    try { $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Any, $Port); $listener.Start(); return $true }
-    catch { return $false } finally { if ($listener) { $listener.Stop() } }
+function Test-PublicOrigin([string]$Value) {
+    if ($Value -cnotmatch '^https://[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$') { return $false }
+    $uri = $null
+    return [Uri]::TryCreate($Value, [UriKind]::Absolute, [ref]$uri) -and $uri.Port -ge 1 -and $uri.Port -le 65535
 }
-
-function Get-ComputerAddress {
-    try { return [Net.Dns]::GetHostEntry('').HostName.ToLower() } catch { return $env:COMPUTERNAME.ToLower() }
+function Test-PrivateBind([string]$Value) {
+    if ($Value -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$') { return $false }
+    if (@($Value.Split('.') | Where-Object { $_ -notmatch '^(0|[1-9][0-9]{0,2})$' }).Count) { return $false }
+    $octets = @($Value.Split('.') | ForEach-Object { [int]$_ })
+    if (@($octets | Where-Object { $_ -gt 255 }).Count) { return $false }
+    return $octets[0] -eq 127 -or $octets[0] -eq 10 -or ($octets[0] -eq 172 -and $octets[1] -ge 16 -and $octets[1] -le 31) -or ($octets[0] -eq 192 -and $octets[1] -eq 168)
+}
+function Test-ProxySettings($Map) {
+    if (-not (Test-PublicOrigin $Map['PUBLIC_BASE_URL'])) { Stop-Setup 'PUBLIC_BASE_URL must be an HTTPS origin without a path, query or user information.' }
+    if (-not (Test-PrivateBind $Map['API_BIND_ADDRESS'])) { Stop-Setup 'API_BIND_ADDRESS must be a loopback or private IPv4 address, never 0.0.0.0 or a public address.' }
+    $port = "$($Map['API_PORT'])"
+    if ($port -notmatch '^[1-9][0-9]{0,4}$' -or [int]$port -gt 65535) { Stop-Setup 'API_PORT must be between 1 and 65535.' }
+    if ("$($Map['TRUSTED_PROXY_HOPS'])" -notmatch '^[0-5]$') { Stop-Setup 'TRUSTED_PROXY_HOPS must be between 0 and 5.' }
+}
+function Stop-LegacyProxy([string]$Dir, $Map) {
+    $composePath = Join-Path $Dir 'compose.yaml'
+    if ($Map.Contains('CADDY_IMAGE') -or ((Test-Path $composePath) -and (Select-String -Path $composePath -Pattern '^  (proxy|caddy):' -Quiet))) {
+        Stop-Setup 'This installation uses a legacy bundled proxy. Nothing has been changed. Arrange your own HTTPS reverse proxy and follow docs/install/02-install-with-docker.md before updating. Keep database data and encryption keys.'
+    }
 }
 
 function Set-PrivateFile([string]$Path) {
@@ -365,9 +367,6 @@ function Show-AdminPassword([string]$Url, [string]$Password) {
 }
 
 function Install-WithDocker {
-    Step 'Checking Docker'
-    Test-Docker
-
     $state = Get-State
     $defaultDir = 'C:\CopilotInsights'
     if ($state -and $state.type -eq 'docker' -and $state.folder) { $defaultDir = $state.folder }
@@ -377,66 +376,33 @@ function Install-WithDocker {
     $update = Test-Path $envPath
     if ($update) {
         $current = Read-EnvFile $envPath
+        Stop-LegacyProxy $dir $current
         if (-not (Confirm-Choice ("Copilot Insights {0} is installed here. Update it to {1}? Data and settings are kept." -f $current['APP_VERSION'], $Version) $true)) { return }
     }
-    New-Item -ItemType Directory -Force $dir, (Join-Path $dir 'certificates') | Out-Null
-
-    Step 'Checking the package'
-    $images = @($Release.images.api, $Release.images.worker, $Release.images.postgres, $Release.images.caddy)
-    Test-PackageFiles ($images | ForEach-Object { $_.file })
-
-    Step 'Loading the software into Docker (this can take a few minutes)'
-    foreach ($img in $images) {
-        Invoke-Tool docker @('load', '-i', (Join-Path $PackageRoot $img.file)) | Out-Null
-        Ok "Loaded $($img.ref)"
-    }
+    if (-not $update) { Stop-LegacyProxy $dir ([ordered]@{}) }
 
     $adminPassword = $null
     if ($update) {
         $envMap = Read-EnvFile $envPath
         $envMap['APP_VERSION'] = $Version
         $envMap['POSTGRES_IMAGE'] = $Release.images.postgres.ref
-        $envMap['CADDY_IMAGE'] = $Release.images.caddy.ref
         $url = $envMap['PUBLIC_BASE_URL']
-        $selfSigned = -not (Test-Path (Join-Path $dir 'certificates\certificate.crt'))
     } else {
-        Step 'Choosing the address'
-        Info 'People will open Copilot Insights in their browser at this address. It must be the name'
-        Info 'of this computer that other computers can reach (your IT team can add a friendlier name later).'
-        $site = (Ask 'Address' (Get-ComputerAddress)).ToLower() -replace '^https?://', '' -replace '/.*$', ''
-        $https = @(443, 8443, 9443) | Where-Object { Test-PortFree $_ } | Select-Object -First 1
-        $http = @(80, 8080, 8081) | Where-Object { Test-PortFree $_ } | Select-Object -First 1
-        if (-not $https -or -not $http) { Stop-Setup 'No free network ports were found (tried 443/8443/9443 and 80/8080/8081). Stop the other web software on this computer, then try again.' }
-        if ($https -ne 443) { Warn "Port 443 is in use, so Copilot Insights will use port $https." }
-        $suffix = if ($https -eq 443) { '' } else { ":$https" }
-        $url = "https://$site$suffix"
-
-        Step 'Choosing the certificate'
-        Info 'Browsers need a certificate to trust the address. Without one from your IT team, Cowork'
-        Info 'Insights makes its own: it works, but browsers show a warning until IT replaces it.'
-        $tls = 'tls internal'
-        $selfSigned = $true
-        if (Confirm-Choice 'Has your IT team given you a certificate (a .crt and a .key file) for this address?' $false) {
-            $crt = (Ask 'Full path of the .crt (or .pem) certificate file').Trim('"')
-            $key = (Ask 'Full path of the .key file').Trim('"')
-            if (-not (Test-Path $crt) -or -not (Test-Path $key)) { Stop-Setup 'One of those files was not found. Check the paths and run the installer again.' }
-            Copy-Item $crt (Join-Path $dir 'certificates\certificate.crt') -Force
-            Copy-Item $key (Join-Path $dir 'certificates\certificate.key') -Force
-            Set-PrivateFile (Join-Path $dir 'certificates\certificate.key')
-            $tls = 'tls /certificates/certificate.crt /certificates/certificate.key'
-            $selfSigned = $false
-        }
-        $caddy = (Get-Content (Join-Path $PSScriptRoot 'docker\Caddyfile.template') -Raw).Replace('__SITE__', $site).Replace('__HTTPS_SUFFIX__', $suffix).Replace('__TLS__', $tls)
-        [IO.File]::WriteAllText((Join-Path $dir 'Caddyfile'), $caddy.Replace("`r`n", "`n"))
+        Step 'Choosing the reverse-proxy connection'
+        Info 'Your IT team must configure the HTTPS reverse proxy and certificate separately.'
+        $url = (Ask 'Public HTTPS address (for example https://insights.strantheavy.example)').TrimEnd('/')
+        $bind = Ask 'Private API bind address (restrict access to your proxy)' '127.0.0.1'
+        $port = Ask 'API port' '8005'
+        $hops = Ask 'Trusted forwarding proxies (0-5)' '1'
 
         Step 'Creating passwords and keys'
         $adminPassword = New-AdminPassword
         $envMap = [ordered]@{
             APP_VERSION = $Version
             POSTGRES_IMAGE = $Release.images.postgres.ref
-            CADDY_IMAGE = $Release.images.caddy.ref
-            HTTPS_PORT = "$https"
-            HTTP_PORT = "$http"
+            API_BIND_ADDRESS = $bind
+            API_PORT = $port
+            TRUSTED_PROXY_HOPS = $hops
             PUBLIC_BASE_URL = $url
             POSTGRES_PASSWORD = New-StrongPassword 32
             SECRET_KEY = New-RandomString 64
@@ -447,6 +413,18 @@ function Install-WithDocker {
             LOG_LEVEL = 'INFO'
         }
         Ok 'Created strong random passwords and keys.'
+    }
+    Test-ProxySettings $envMap
+    Step 'Checking the package'
+    $images = @($Release.images.api, $Release.images.worker, $Release.images.postgres)
+    Test-PackageFiles (@($images | ForEach-Object { $_.file }) + @('install/docker/compose.yaml', 'install/CopilotInsights.ps1'))
+    Step 'Checking Docker'
+    Test-Docker
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Step 'Loading the software into Docker (this can take a few minutes)'
+    foreach ($img in $images) {
+        Invoke-Tool docker @('load', '-i', (Join-Path $PackageRoot $img.file)) | Out-Null
+        Ok "Loaded $($img.ref)"
     }
     Copy-Item (Join-Path $PSScriptRoot 'docker\compose.yaml') (Join-Path $dir 'compose.yaml') -Force
     Write-EnvFile $envPath $envMap
@@ -465,15 +443,14 @@ function Install-WithDocker {
         Invoke-Compose $dir @('up', '-d') | Out-Null
         [void](Wait-ContainerHealthy 'copilot-insights-api-1' 5)
     }
-    if (Wait-Url "$url/health" 2 -Insecure) { Ok "Copilot Insights is running at $url" }
-    else { Warn "Copilot Insights is running, but $url didn't answer from this computer. Check the address resolves on your network." }
+    if (Wait-Url "$url/health" 2) { Ok "Copilot Insights is running at $url" }
+    else { Warn "Copilot Insights is running, but $url didn't answer from this computer. Configure your HTTPS reverse proxy, certificate and DNS before signing in." }
 
     Write-ManageScripts $dir
-    Save-State @{ type = 'docker'; folder = $dir; url = $url; version = $Version; self_signed = $selfSigned }
+    Save-State @{ type = 'docker'; folder = $dir; url = $url; version = $Version; self_signed = $false }
     if ($adminPassword) { Show-AdminPassword $url $adminPassword }
     Step 'Done'
     Info "Next: choose 'Connect to Microsoft 365' from the menu (a Global Administrator must sign in)."
-    if ($selfSigned) { Info 'Browsers will warn about the certificate until your IT team replaces it - see the Installation Guide.' }
     try { Start-Process $url } catch { }
 }
 

@@ -1,6 +1,6 @@
 # 8 Looking after it
 
-> **0.x public preview (0.1.1):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.1` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 ## Everyday tasks
 
@@ -23,6 +23,8 @@ The earlier 150 MB per 1,000 people/month figure included responses and is not a
 
 ## Install an update
 
+For a legacy bundled-proxy installation, follow the [explicit migration](02-install-with-docker.md#migrate-an-older-bundled-proxy-installation) first. The new installer refuses a silent proxy removal.
+
 Before changing an installation, back up the database and matching configuration/keys as
 explained below. On an isolated copy, extract the intended package and run the installer again
 as for the first installation (`sudo bash ./install.sh`, or **CopilotInsights.cmd** option **1**
@@ -40,22 +42,14 @@ qualification claim. Keep the pre-update database, configuration and old images 
 Run **CopilotInsights.cmd** option **3** again as a Global Administrator, before the date shown when
 it was created. It adds a new secret and keeps everything else.
 
-## Replace the certificate (Docker)
+## Maintain HTTPS and the reverse proxy
 
-When your IT team supplies a certificate (a `.crt` and a `.key` file for the dashboard's address):
-
-1. Copy them into the `certificates` folder of the installation (`/opt/copilot-insights/certificates`
-   or `C:\CopilotInsights\certificates`), named `certificate.crt` and `certificate.key`.
-2. Open the file `Caddyfile` in that folder, and change the line `tls internal` to:
-
-   ```text
-   tls /certificates/certificate.crt /certificates/certificate.key
-   ```
-
-3. Start Copilot Insights again (**Stop**, then **Start**).
-
-The browser warning goes away. If the address itself changes, run the installer's uninstall
-(keeping the data) and install again with the new address, then run section 4 again.
+Your IT team owns certificate issuance, renewal, redirects and the reverse proxy.
+Renew certificates using that proxy's normal procedure, not the app installer.
+Keep backend access restricted to the proxy. If the public origin changes, update
+`PUBLIC_BASE_URL` in the app's protected `.env`, recreate the API/worker during an
+approved maintenance window, and update the Entra redirect URI. Verify sign-in
+with a trusted certificate. Never bypass certificate warnings.
 
 ## Uninstall
 
@@ -70,7 +64,7 @@ need them.
 
 ## Recover a Docker installation
 
-A database dump alone is not a complete backup. Keep the matching `.env` (including `FERNET_KEY`, `SECRET_KEY` and database password), `compose.yaml`, `Caddyfile`, certificate/key files and release manifest in encrypted, access-controlled backup storage. Never commit or email these files. Losing `FERNET_KEY` prevents decryption of saved Graph/model credentials.
+A database dump alone is not a complete backup. Keep the matching `.env` (including `FERNET_KEY`, `SECRET_KEY` and database password), `compose.yaml` and release manifest. Keep your separately managed reverse-proxy configuration and certificate/key backups in encrypted, access-controlled backup storage. Never commit or email these files. Losing `FERNET_KEY` prevents decryption of saved Graph/model credentials.
 
 1. Prefer a separate Docker host with no tenant or model access. If sharing a daemon, use a new empty recovery directory and the unique project name `copilot-recovery-check` for **every** command below. The Compose file fixes a default project name, so copying to another folder alone is not isolation. Keep the original installation untouched.
 2. Restore the configuration and the matching package/image versions. Start **db only** (`docker compose -p copilot-recovery-check up -d db`); leave API and worker stopped.
