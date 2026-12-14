@@ -117,7 +117,7 @@ def image_bundle(tmp_path, monkeypatch, *, changed="docs/deploy.md"):
     images = {}
     for target in ("api", "worker", "postgres"):
         archive = bundle / f"{target}.tar"
-        ref = f"copilot-insights/{target}:0.1.2"
+        ref = f"copilot-insights/{target}:0.1.3"
         config = json.dumps({"fixture_target": target}).encode()
         config_id = "sha256:" + package.hashlib.sha256(config).hexdigest()
         with tarfile.open(archive, "w") as saved:
@@ -198,7 +198,7 @@ def test_reuse_images_refuses_unexpected_installer_tag(tmp_path, monkeypatch):
     import json
     import pytest
     bundle, stage, metadata, calls = image_bundle(tmp_path, monkeypatch)
-    metadata["images"]["api"]["ref"] = "unexpected/api:0.1.2"
+    metadata["images"]["api"]["ref"] = "unexpected/api:0.1.3"
     (bundle / "release-images.json").write_text(json.dumps(metadata))
     with pytest.raises(RuntimeError, match="Unexpected installer image"):
         package.reuse_images(bundle, stage)
@@ -551,7 +551,7 @@ def test_editions_preserve_unverified_metadata_and_first_read_guidance():
     from datetime import datetime, timezone
     for public in (False, True):
         args = Namespace(allow_dirty=False, public_preview=public, skip_crane=False)
-        metadata = package.release_metadata(version='0.1.2', commit='a' * 40,
+        metadata = package.release_metadata(version='0.1.3', commit='a' * 40,
                                             now=datetime.now(timezone.utc), args=args,
                                             crane={'binary_scan': 'not_run'},
                                             scan={'status': 'completed_not_reviewed'}, images={})
@@ -580,7 +580,7 @@ def test_builder_writes_correct_edition_into_actual_zip(tmp_path, monkeypatch):
     import shutil
     root = tmp_path / 'repo'
     (root / 'shared').mkdir(parents=True)
-    (root / 'shared/version.py').write_text('APP_VERSION = "0.1.2"\n')
+    (root / 'shared/version.py').write_text('APP_VERSION = "0.1.3"\n')
     monkeypatch.setattr(package, 'ROOT', root)
     def export(stage, allow_dirty, *, public_preview=False, navgen_tool=None):
         source = stage / 'source'
@@ -623,9 +623,9 @@ def test_builder_writes_correct_edition_into_actual_zip(tmp_path, monkeypatch):
         out = root / ('public' if public else 'private')
         monkeypatch.setattr(sys, 'argv', ['build_package.py', '--output-dir', str(out)] + (['--public-preview', '--navgen-tool', str(tool)] if public else []))
         package.main()
-        with ZipFile(out / 'CopilotInsights-0.1.2.zip') as archive:
-            manifest = json.loads(archive.read('CopilotInsights-0.1.2/release.json'))
-            readme = archive.read('CopilotInsights-0.1.2/README-FIRST.txt').decode()
+        with ZipFile(out / 'CopilotInsights-0.1.3.zip') as archive:
+            manifest = json.loads(archive.read('CopilotInsights-0.1.3/release.json'))
+            readme = archive.read('CopilotInsights-0.1.3/README-FIRST.txt').decode()
             assert manifest['edition'] == ('public_preview_candidate' if public else 'private_preparation')
             assert readme == package.first_read_guidance(public)
             assert manifest['installation_validation']['linux_docker'] == 'not_run'
@@ -638,9 +638,9 @@ def test_builder_writes_correct_edition_into_actual_zip(tmp_path, monkeypatch):
             assert set(manifest['images']) == {'api', 'worker', 'postgres'}
             assert not any('caddy' in name.lower() for name in archive.namelist())
             assert archive.testzip() is None
-        assert (out / 'CopilotInsights-0.1.2.zip.sha256').is_file()
+        assert (out / 'CopilotInsights-0.1.3.zip.sha256').is_file()
         assert subprocess.run(['sha256sum', '--strict', '-c', 'SHA256SUMS.txt'],
-                              cwd=out / 'CopilotInsights-0.1.2', capture_output=True).returncode == 0
+                              cwd=out / 'CopilotInsights-0.1.3', capture_output=True).returncode == 0
 
 
 def test_working_source_export_preserves_operator_links_and_excludes_media(tmp_path):

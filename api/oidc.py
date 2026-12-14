@@ -91,26 +91,44 @@ def is_configured(cfg: AppConfig | None) -> bool:
     )
 
 
+def _forwarded_proto(request: Request) -> str | None:
+    """The scheme the browser used, as reported by the proxy, if it is usable.
+
+    A proxy chain may append several values; the first is the browser's. Only
+    ``http`` and ``https`` are schemes a browser can be sent back to.
+    """
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return proto if proto in ("http", "https") else None
+
+
 def public_base_url(request: Request) -> str:
     """Best-effort external origin of this deployment, without trailing slash.
 
     Explicit configuration wins, because behind a reverse proxy the app cannot
     reliably infer its own public address. Falling back to forwarded headers
-    covers Container Apps ingress and most proxies; ``request.base_url`` covers
-    running it directly.
+    covers most proxies; ``request.base_url`` covers running it directly.
+
+    Azure Container Apps ingress sends ``X-Forwarded-Proto`` but not
+    ``X-Forwarded-Host``: the public host arrives in the ordinary Host header.
+    So the forwarded scheme is honoured on its own too — otherwise the app
+    advertises the plain ``http`` it sees on its own socket, and Entra rejects
+    the sign-in because the registered redirect URI must be ``https``.
     """
     configured = (settings.public_base_url or "").strip()
     if configured:
         return configured.rstrip("/")
 
+    proto = _forwarded_proto(request)
     forwarded_host = request.headers.get("x-forwarded-host")
     if forwarded_host:
         # A proxy chain may append multiple values; the first is the origin.
         host = forwarded_host.split(",")[0].strip()
-        proto = (request.headers.get("x-forwarded-proto") or "https").split(",")[0].strip()
-        return f"{proto}://{host}".rstrip("/")
+        return f"{proto or 'https'}://{host}".rstrip("/")
 
-    return str(request.base_url).rstrip("/")
+    base = str(request.base_url).rstrip("/")
+    if proto:
+        return f"{proto}://{base.split('://', 1)[1]}"
+    return base
 
 
 def redirect_uri(request: Request) -> str:

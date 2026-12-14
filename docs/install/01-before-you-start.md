@@ -1,6 +1,6 @@
 # 1 Before you start
 
-> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.3):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.3` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 This guide installs **Microsoft Copilot Insights** and connects it to your Microsoft 365
 tenant. Follow the sections in order. Each step says **who** should do it, because some steps need

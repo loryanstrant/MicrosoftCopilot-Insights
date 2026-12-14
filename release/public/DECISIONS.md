@@ -43,10 +43,18 @@ self-improvement and adoption, never employee performance management.
 
 ## Implementer-managed HTTPS
 
-The 0.1.2 preview supplies API, worker and PostgreSQL only. Implementers own
+The 0.1.2 and 0.1.3 previews supply API, worker and PostgreSQL only. Implementers own
 the reverse proxy, trusted certificate and restricted backend route. Older
 0.1.1 downloads and image versions are historical and unchanged. Installing
 new code does not qualify an old-to-new migration.
+
+## Sign-in redirect address
+
+`PUBLIC_BASE_URL` is the authoritative public address for the Entra redirect
+URI. Without it, the app infers the address from proxy headers, honouring a
+forwarded `https` scheme even when no forwarded host is sent. The Azure template
+sets `PUBLIC_BASE_URL` to the default Container Apps address, so a custom domain
+requires changing it.
 
 ## Container image delivery
 

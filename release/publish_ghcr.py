@@ -1,4 +1,4 @@
-"""Publish only the accepted proxy-free 0.1.2 image bytes; never rebuild or publish a proxy."""
+"""Publish only the accepted proxy-free 0.1.3 image bytes; never rebuild or publish a proxy."""
 from __future__ import annotations
 
 import argparse
@@ -16,15 +16,15 @@ import urllib.request
 import zipfile
 
 REPOSITORY = "loryanstrant/MicrosoftCopilot-Insights"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 ZIP_NAME = f"CopilotInsights-{VERSION}.zip"
-ZIP_SHA256 = "5e39b65dcc8121f1f133d61146e2007a97d6e35012870c0f351cc0d3cc1ea04f"
-SOURCE_COMMIT = "3ee595e056cefa33699aa1090677eb27505916cc"
-PUBLIC_TREE = "eeb11a8e9431be130de6d293a1fcd4cc0183b1703e05e0683e21005718ad6093"
+ZIP_SHA256 = "f7dfaafa5bc100a8bf626745314f646f2a851d2022fb5c02065b6849e4b1d517"
+SOURCE_COMMIT = "a44eee520b4aadb840d7cd8915204932bdfc5a59"
+PUBLIC_TREE = "1ce68d70523d03400a7f689817f547d742099efc318fe984c627b2e76388ca39"
 CONFIGS = {
-    "api": "19f46aac40cd2298e3bb2de241d725b2a7600bed58372313f90f2a5d75226f84",
-    "worker": "f8a7f513b361da3a2d36b523cbb394245714c7040010ae4e59fd4ccae22c5457",
-    "postgres": "f0656c700fabb7d28d826aab73e5014c8c0dc3eedec638136a7275def3f43d52",
+    "api": "815ec5f9cb58b3d6fab4ae41d1b87479ddcf798381da9bcd4fc1e5f5c44f5e9c",
+    "worker": "1f06650b36c61273d36470b1ef20b1916fb9c8e99a41badef4ea4ee199af5d25",
+    "postgres": "64c6bbd2f6bff0497be35341a0ef10bfcb2981c0321b765081766374246c9594",
 }
 ACCEPT = ", ".join(("application/vnd.oci.image.manifest.v1+json",
                     "application/vnd.docker.distribution.manifest.v2+json"))

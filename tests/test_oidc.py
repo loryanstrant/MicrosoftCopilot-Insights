@@ -79,6 +79,37 @@ async def test_redirect_uri_honours_forwarded_headers(client):
 
 
 @pytest.mark.asyncio
+async def test_redirect_uri_uses_forwarded_proto_without_forwarded_host(client):
+    """Azure Container Apps ingress sends the scheme but not the host.
+
+    The public host still arrives in the ordinary Host header, so the address
+    must be that host with the forwarded scheme — not the http the app sees on
+    its own socket, which Entra rejects (GitHub issue 1).
+    """
+    r = await client.get(
+        "/auth/config",
+        headers={
+            "host": "cowork-api-x.example.azurecontainerapps.io",
+            "x-forwarded-proto": "https",
+        },
+    )
+    assert (
+        r.json()["redirect_uri"]
+        == "https://cowork-api-x.example.azurecontainerapps.io/auth/oidc/callback"
+    )
+
+
+@pytest.mark.asyncio
+async def test_redirect_uri_ignores_an_unrecognised_forwarded_proto(client):
+    """Only http and https are schemes a browser can return to."""
+    r = await client.get(
+        "/auth/config",
+        headers={"host": "reports.example.com", "x-forwarded-proto": "javascript"},
+    )
+    assert r.json()["redirect_uri"] == "http://reports.example.com/auth/oidc/callback"
+
+
+@pytest.mark.asyncio
 async def test_redirect_uri_prefers_explicit_configuration(client, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "https://explicit.example.com/")
     r = await client.get(

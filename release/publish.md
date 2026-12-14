@@ -1,7 +1,7 @@
 # Publish a Docker-first public preview
 
 This is a maintainer procedure, not an executing publication action or evidence of
-availability. The planned `v0.1.2` is a 0.1.2 prerelease, not stable/latest. Scope is
+availability. The planned `v0.1.3` is a 0.1.3 prerelease, not stable/latest. Scope is
 bounded Linux/amd64 pilots: a reviewed current-source snapshot and bundled Docker
 ZIP plus separately approved manual GHCR delivery of the same versioned images.
 Do not distribute Git history or video or transfer private registry credentials.
@@ -59,7 +59,7 @@ These links do not establish that a release exists.
    all-refs/history mirror or old branches and tags. Verify the maps and contents
    again in the destination tree.
 3. Attach only the exact accepted Docker ZIP and its checksum, inventories and
-   unfiltered vulnerability results to the `v0.1.2` prerelease. Include installation,
+   unfiltered vulnerability results to the `v0.1.3` prerelease. Include installation,
    privacy, security, third-party notices and known limitations. Do not label it
    stable/latest. Advertise registry pulls only after the separate GHCR checks pass.
 4. From an unauthenticated clean Linux/amd64 environment, download the public ZIP,
@@ -90,5 +90,5 @@ Future packages contain API, worker and PostgreSQL only. Supply your own trusted
 HTTPS reverse proxy, certificates, DNS and restricted private backend connection;
 the API defaults to `127.0.0.1:8005`. The previously published 0.1.1 ZIP and old
 proxy image are historical artefacts, not replaced or deleted by this source
-change. The owner approved a new proxy-free 0.1.2 preview; publication still requires
+change. The owner approved proxy-free 0.1.2 and 0.1.3 previews; publication still requires
 exact-artifact acceptance and successful canonical checks. Historical assets are never replaced. See [Docker installation](../docs/install/02-install-with-docker.md).

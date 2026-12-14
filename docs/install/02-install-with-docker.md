@@ -1,6 +1,6 @@
 # 2 Install on a server with Docker
 
-> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.3):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.3` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 The packaged Docker installer needs no host Python. The source quickstart in the README is a
 separate evaluation route and needs host Python 3, Docker Engine and Docker Compose.
@@ -20,8 +20,8 @@ settings or backups. HTTPS is supplied by your own reverse proxy, not this insta
    example with WinSCP), then on the server run:
 
    ```bash
-   unzip CopilotInsights-0.1.2.zip
-   cd CopilotInsights-0.1.2
+   unzip CopilotInsights-0.1.3.zip
+   cd CopilotInsights-0.1.3
    ```
 
 2. **Start the installer:**
@@ -89,7 +89,7 @@ section 8). Only your account and administrators can read its settings file.
 The current source supplies **three images**: API, worker and PostgreSQL. No HTTPS
 proxy, certificate generator, certificate volume or proxy configuration is supplied.
 The already published 0.1.1 ZIP and its four-image receipt predate this change;
-they are not a proxy-free package. Use the 0.1.2 proxy-free preview package for the revised installer steps;
+they are not a proxy-free package. Use the 0.1.3 proxy-free preview package for the revised installer steps;
 publication availability is established by its release, not this guide.
 
 1. Have your IT team configure a DNS name and trusted HTTPS certificate on your own

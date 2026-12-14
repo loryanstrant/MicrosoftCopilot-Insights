@@ -5,7 +5,7 @@
     "description": "Self-hosted reporting for **Microsoft Copilot**, including Copilot Cowork. It shows who is using",
     "default_branch": "main",
     "languages": {
-      "Python": 274,
+      "Python": 275,
       "TypeScript": 159,
       "JavaScript": 3,
       "PowerShell": 2,
@@ -13,7 +13,7 @@
     },
     "topics": [],
     "licence": "MIT License",
-    "file_count": 621
+    "file_count": 622
   },
   "start_here": {
     "readme": "README.md",
@@ -54,8 +54,13 @@
     {
       "path": "CHANGELOG.md",
       "title": "Changelog",
-      "lines": 53,
+      "lines": 77,
       "headings": [
+        {
+          "level": 2,
+          "text": "0.1.3 - Entra sign-in redirect address fix",
+          "anchor": "013---entra-sign-in-redirect-address-fix"
+        },
         {
           "level": 2,
           "text": "0.1.2 - Proxy-free public-preview candidate",
@@ -76,7 +81,7 @@
     {
       "path": "DECISIONS.md",
       "title": "Architecture and product boundaries",
-      "lines": 76,
+      "lines": 84,
       "headings": [
         {
           "level": 2,
@@ -102,6 +107,11 @@
           "level": 2,
           "text": "Implementer-managed HTTPS",
           "anchor": "implementer-managed-https"
+        },
+        {
+          "level": 2,
+          "text": "Sign-in redirect address",
+          "anchor": "sign-in-redirect-address"
         },
         {
           "level": 2,
@@ -1512,12 +1522,17 @@
     {
       "path": "release/ghcr.md",
       "title": "Container image delivery",
-      "lines": 96,
+      "lines": 111,
       "headings": [
         {
           "level": 2,
           "text": "Images and pull commands",
           "anchor": "images-and-pull-commands"
+        },
+        {
+          "level": 2,
+          "text": "Accepted package and source identity",
+          "anchor": "accepted-package-and-source-identity"
         },
         {
           "level": 2,
@@ -7283,7 +7298,7 @@
             "kind": "const",
             "name": "VERSION",
             "parent": "",
-            "signature": "VERSION = \"0.1.1\""
+            "signature": "VERSION = \"0.1.2\""
           },
           {
             "kind": "const",
@@ -7295,19 +7310,19 @@
             "kind": "const",
             "name": "ZIP_SHA256",
             "parent": "",
-            "signature": "ZIP_SHA256 = \"34590c94edd3908714a7e611e7dd40e22893b09760980b0ee3f097f356ad7aed\""
+            "signature": "ZIP_SHA256 = \"5e39b65dcc8121f1f133d61146e2007a97d6e35012870c0f351cc0d3cc1ea04f\""
           },
           {
             "kind": "const",
             "name": "SOURCE_COMMIT",
             "parent": "",
-            "signature": "SOURCE_COMMIT = \"c144f829747a3fb66bbccfb50a029d387555cd46\""
+            "signature": "SOURCE_COMMIT = \"3ee595e056cefa33699aa1090677eb27505916cc\""
           },
           {
             "kind": "const",
             "name": "PUBLIC_TREE",
             "parent": "",
-            "signature": "PUBLIC_TREE = \"f029301d81a5d6967c60efcaa4d474450a410ec70049f17635b3161b47425512\""
+            "signature": "PUBLIC_TREE = \"eeb11a8e9431be130de6d293a1fcd4cc0183b1703e05e0683e21005718ad6093\""
           },
           {
             "kind": "const",
@@ -9308,7 +9323,7 @@
             "kind": "const",
             "name": "APP_VERSION",
             "parent": "",
-            "signature": "APP_VERSION = \"0.1.2\""
+            "signature": "APP_VERSION = \"0.1.3\""
           },
           {
             "kind": "const",
@@ -11645,6 +11660,7 @@
     "tests/test_audit.py",
     "tests/test_audit_prompt_only_projection.py",
     "tests/test_auth.py",
+    "tests/test_azure_template.py",
     "tests/test_backfill.py",
     "tests/test_branding_api.py",
     "tests/test_branding_defaults_unchanged.py",
@@ -11831,7 +11847,7 @@
   },
   "generated": {
     "source_commit": "HEAD",
-    "content_hash": "4187947c8c2af441",
+    "content_hash": "aa8c3d2b439c95d2",
     "generator": "navgen"
   }
 }

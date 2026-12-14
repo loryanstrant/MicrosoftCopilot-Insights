@@ -155,7 +155,7 @@ pages.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | unset (`.env.example` ships `admin` / blank) | Break-glass admin, created only when no app users exist and both are set. The placeholder `change-me` is refused in production |
 | `APP_ENV` | `development` | Set `production` |
 | `LOG_LEVEL` | `INFO` | |
-| `PUBLIC_BASE_URL` | blank | Required HTTPS public origin for the packaged Docker installer |
+| `PUBLIC_BASE_URL` | blank | Required HTTPS public origin for the packaged Docker installer. The Azure template sets it to the API container app's default `https://` address; change it if you add a custom domain. It decides the Entra redirect URI shown in Settings. When blank, the address is inferred from the proxy's forwarded headers |
 | `API_BIND_ADDRESS` / `API_PORT` | `127.0.0.1` / `8005` | Packaged Docker private HTTP backend. A remote proxy needs an explicit private IPv4 bind and proxy-only firewall rules. |
 | `TRUSTED_PROXY_HOPS` | 1 | Proxies in front of the API that append to `X-Forwarded-For` (Container Apps ingress or one implementer-managed proxy: 1). Set 0 if the API is exposed directly. Sign-in throttling uses the address this many entries from the right |
 | `AOAI_ALLOWED_HOST_SUFFIXES` | blank | Extra hostnames (comma-separated) accepted for the Azure OpenAI endpoint, e.g. an API-management gateway or an OpenAI-compatible router. Azure hostnames are always accepted; anything else is rejected. A listed host keeps the path typed into Settings, so a router serving `/v1` is entered as `https://<host>/v1` |

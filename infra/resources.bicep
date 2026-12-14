@@ -313,6 +313,12 @@ var sharedEnv = [
 
 var registries = useOwnRegistry ? [{ server: registryServer, identity: identity.id }] : []
 
+// The dashboard's public address, which is also the dashboardUrl output. Set
+// explicitly so the Entra sign-in redirect URI is always https: Container Apps
+// ingress does not pass X-Forwarded-Host, so the app cannot reliably infer it.
+// An operator who adds a custom domain changes this to that domain.
+var apiPublicUrl = 'https://${names.api}.${containerEnv.properties.defaultDomain}'
+
 // --- API (dashboard) container app ------------------------------------------
 resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
   name: names.api
@@ -349,7 +355,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
           name: 'api'
           image: apiImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: concat(sharedEnv, [{ name: 'RUN_MIGRATIONS_ON_STARTUP', value: 'true' }])
+          env: concat(sharedEnv, [
+            { name: 'RUN_MIGRATIONS_ON_STARTUP', value: 'true' }
+            { name: 'PUBLIC_BASE_URL', value: apiPublicUrl }
+          ])
           probes: usePlaceholderImages
             ? []
             : [

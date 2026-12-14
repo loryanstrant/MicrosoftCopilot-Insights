@@ -1,6 +1,6 @@
 # 9 If something goes wrong
 
-> **0.x public preview (0.1.2):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.2` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.3):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.3` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 The setup menu stops with **X** and a message. If a log is needed, review and redact the log before sharing: errors can contain sensitive configuration or content. Never share keys, tokens, prompt wording or an unreviewed full log.
 

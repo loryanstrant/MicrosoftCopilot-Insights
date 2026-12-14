@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.3 - Entra sign-in redirect address fix
+
+`v0.1.3` is a prerelease, not stable/latest. Availability must be checked on
+the release page. It keeps the 0.1.2 scope: API, worker and PostgreSQL only,
+with your own trusted HTTPS reverse proxy.
+
+- Fixes the Entra redirect URI shown in Settings when a proxy reports
+  `X-Forwarded-Proto: https` without `X-Forwarded-Host`, as Azure Container Apps
+  ingress does. The app previously advertised an `http://` callback, which Entra
+  refuses (AADSTS50011). It now uses the forwarded scheme with the Host header.
+  `PUBLIC_BASE_URL` still takes precedence when set.
+- The Azure template now sets `PUBLIC_BASE_URL` on the API container to its
+  default `https://` Container Apps address. If you add a custom domain, change
+  `PUBLIC_BASE_URL` to match and register the new redirect URI.
+- Existing Azure installations can fix sign-in without reinstalling: set
+  `PUBLIC_BASE_URL` on the API container app to its `https://` application URL,
+  then register the redirect URI that Settings shows.
+
+The 0.1.1 and 0.1.2 downloads, tags and image versions remain unchanged. Fresh
+public-source builds and exact-package acceptance are required for 0.1.3. The
+Azure change is checked by automated tests and a successful template build, not
+by a real Azure deployment. Windows/Azure installation, cross-version upgrades
+and large-tenant performance remain unqualified.
+
 ## 0.1.2 - Proxy-free public-preview candidate
 
 `v0.1.2` is a prerelease, not stable/latest. Availability must be checked on
