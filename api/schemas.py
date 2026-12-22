@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+from pydantic_core import PydanticCustomError
+
+from shared.object_ids import OBJECT_ID_NEEDED, object_id
 
 
 # --- auth ---------------------------------------------------------------
@@ -58,17 +61,33 @@ class AuthConfigOut(BaseModel):
 
 
 # --- admin config -------------------------------------------------------
+def _group_object_id(value: str | None) -> str | None:
+    """Blank stays blank (it clears the setting); anything else must be an ID."""
+    if value is None or not value.strip():
+        return value
+    cleaned = object_id(value)
+    if cleaned is None:
+        raise PydanticCustomError("group_object_id", OBJECT_ID_NEEDED)
+    return cleaned
+
+
+# Validated here rather than in the route, so a refusal names every field at
+# fault and happens before anything is changed.
+GroupObjectId = Annotated[str | None, AfterValidator(_group_object_id)]
+
+
 class AppConfigIn(BaseModel):
     tenant_id: str | None = None
     client_id: str | None = None
     # Write-only: only applied when a non-empty value is supplied.
     client_secret: str | None = None
     copilot_sku_ids: list[str] | None = None
-    report_access_group_id: str | None = None
-    org_view_group_id: str | None = None
-    exec_view_group_id: str | None = None
-    prompt_reader_group_id: str | None = None
-    admin_group_id: str | None = None
+    # Entra object IDs, never names. Blank clears the setting.
+    report_access_group_id: GroupObjectId = None
+    org_view_group_id: GroupObjectId = None
+    exec_view_group_id: GroupObjectId = None
+    prompt_reader_group_id: GroupObjectId = None
+    admin_group_id: GroupObjectId = None
     backfill_days: int | None = Field(default=None, ge=1, le=3650)
     # How many of the collected days to analyse. 0 clears it, which means
     # "analyse everything collected"; the API clamps it to the collection

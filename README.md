@@ -9,8 +9,8 @@ user prompts.
 
 > Community project, MIT-licensed. Not covered by a Microsoft support agreement.
 
-> **Docker-first public preview candidate (0.1.3).** The approved scope is bounded
-> Linux/amd64 pilots, with a planned `v0.1.3` prerelease, not a stable release or a claim
+> **Docker-first public preview candidate (0.1.4).** The approved scope is bounded
+> Linux/amd64 pilots, with a planned `v0.1.4` prerelease, not a stable release or a claim
 > that a package has been published. Windows/Azure installers and the one-click Azure
 > route remain unverified; cross-version upgrades and large-tenant performance are not qualified.
 > Public distribution includes a current-source snapshot, Docker ZIP and approved GHCR delivery

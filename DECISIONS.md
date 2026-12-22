@@ -43,10 +43,11 @@ self-improvement and adoption, never employee performance management.
 
 ## Implementer-managed HTTPS
 
-The 0.1.2 and 0.1.3 previews supply API, worker and PostgreSQL only. Implementers own
+The 0.1.2, 0.1.3 and 0.1.4 previews supply API, worker and PostgreSQL only. Implementers own
 the reverse proxy, trusted certificate and restricted backend route. Older
-0.1.1 downloads and image versions are historical and unchanged. Installing
-new code does not qualify an old-to-new migration.
+0.1.1 downloads and API, worker and PostgreSQL image versions are historical and
+unchanged; the separate 0.1.1 Caddy image was deleted from GHCR in December 2026.
+Installing new code does not qualify an old-to-new migration.
 
 ## Sign-in redirect address
 
@@ -55,6 +56,14 @@ URI. Without it, the app infers the address from proxy headers, honouring a
 forwarded `https` scheme even when no forwarded host is sent. The Azure template
 sets `PUBLIC_BASE_URL` to the default Container Apps address, so a custom domain
 requires changing it.
+
+## Access groups are object IDs
+
+The five access-group settings accept an Entra group object ID or a blank. The
+settings screen and the server both refuse anything else, and group names are
+never looked up. A name saved by an earlier version is not treated as blank: it
+admits nobody, and Settings marks it until it is replaced. Saved IDs match
+whatever their letter case.
 
 ## Container image delivery
 

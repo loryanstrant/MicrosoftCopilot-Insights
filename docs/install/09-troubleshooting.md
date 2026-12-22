@@ -1,6 +1,6 @@
 # 9 If something goes wrong
 
-> **0.x public preview (0.1.3):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.3` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.4):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.4` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 The setup menu stops with **X** and a message. If a log is needed, review and redact the log before sharing: errors can contain sensitive configuration or content. Never share keys, tokens, prompt wording or an unreviewed full log.
 
@@ -23,6 +23,7 @@ The setup menu stops with **X** and a message. If a log is needed, review and re
 | **The connection test didn't pass yet** | Wait 10 minutes, then choose **Settings > Test connection** in the dashboard. |
 | **Overview** shows no tasks after a day | Check **Run history**. *No licensed users* means nobody has a Copilot licence that was recognised: see **Settings > Test connection**. |
 | People can't sign in with their work account | Check section 4 finished. If your organisation uses Conditional Access, IT may need to allow the *Microsoft Copilot Insights* app. |
+| People in a group still only see **Your coaching**, or are refused at sign-in | Open **Settings > Who can see what**. Each box needs the group's **object ID**, not its name. Versions before 0.1.4 accepted a name and could even say **Found**, but let nobody in. Replace the name with the object ID (section 4) and choose **Save**. |
 | Tasks have no scores | Section 5 isn't finished, or the model test failed: **Settings > Test Azure OpenAI**. |
 
 For anything else, the Implementation Pack's **Operations runbook** (section 11) has more detail

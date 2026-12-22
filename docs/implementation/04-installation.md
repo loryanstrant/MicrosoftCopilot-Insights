@@ -123,7 +123,7 @@ Sign in with `admin` and the admin password, open **Settings**, and work down th
 | Azure OpenAI | Endpoint, deployment, key | **Test Azure OpenAI** shows the result beside the button |
 | Azure OpenAI | What gets analysed: everything or a sample per person per week; backfill analysis-days | Defaults reproduce today's behaviour (everything, no cost ceiling); changing them doesn't re-analyse or clear anything already analysed |
 | Azure cost and credits | Subscription ids, resource groups, meter-category words, re-read window, price per credit, currency | Comma-separated lists; **Test Azure cost** shows what it can read |
-| Sign-in and access | Copy the redirect URI to the app registration; set admin, organisation-view and report-access groups | See [Permissions](05-permissions-and-access.md) |
+| Sign-in and access | Copy the redirect URI to the app registration; set the report-access, executive-view, organisation-view, prompt-reader and admin groups by **object ID** (names are refused) | See [Permissions](05-permissions-and-access.md) |
 | Branding | Organisation name, colour, logos | Optional |
 
 ## Step 6 — Load data

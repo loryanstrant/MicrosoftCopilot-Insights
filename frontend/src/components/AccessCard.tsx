@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError } from "../api/client";
 import type { AppConfig, GroupTestRole, GroupTestRow, TestGroupsOut } from "../api/types";
+import { isObjectIdOrBlank, OBJECT_ID_MESSAGE } from "../lib/objectId";
 
 type Banner = { kind: "ok" | "info" | "error"; text: string };
 
@@ -183,7 +184,7 @@ function isDirty(groups: Record<GroupField, string>, minGroup: string, saved: Sa
 /** A plain-English line for a failed check, for the states where the server
  *  sent none. Never a raw error code on its own. */
 const FALLBACK_DETAIL: Record<string, string> = {
-  not_found: "We couldn't find a group with that name.",
+  not_found: "We couldn't find a group with that object ID.",
   no_permission: "We don't have permission to read groups. Check the directory permission in setup.",
   error: "The check couldn't run. Try again.",
 };
@@ -258,8 +259,20 @@ export default function AccessCard() {
   const dirtyNow = useRef(dirty);
   dirtyNow.current = dirty;
 
+  const badGroups = ROLES.filter((r) => !isObjectIdOrBlank(groups[r.field]));
+
   async function onSave(e: FormEvent) {
     e.preventDefault();
+    if (badGroups.length) {
+      // The five are saved together, so one bad box holds back the rest: say
+      // which. A name saved by an older version lands here too.
+      const names = badGroups.map((r) => r.label).join(", ");
+      setNote({
+        kind: "error",
+        text: `○ Not saved — ${names}: enter the group's object ID, not its name.`,
+      });
+      return;
+    }
     if (!minGroupValid) {
       // Refused in the field; the message is already beside it, so the note
       // only says why nothing was sent.
@@ -349,6 +362,11 @@ export default function AccessCard() {
           <strong>Report access</strong>, where blank means anyone in your organisation can
           sign in. Membership is checked on every request.
         </p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          Every box needs the group&rsquo;s <strong>object ID</strong>, not its name. To find it,
+          open the Microsoft Entra admin centre, choose Groups, open the group, and copy{" "}
+          <strong>Object ID</strong> from its Overview page.
+        </p>
       </div>
 
       <div>
@@ -357,6 +375,7 @@ export default function AccessCard() {
           // would read as a second, competing divider.
           const rule = i > 0 && !r.highlight && !ROLES[i - 1].highlight;
           const inputId = `access-${r.role}`;
+          const valid = isObjectIdOrBlank(groups[r.field]);
           return (
             <div
               key={r.role}
@@ -392,11 +411,23 @@ export default function AccessCard() {
                   id={inputId}
                   value={groups[r.field]}
                   onChange={(e) => setGroup(r.field, e.target.value)}
-                  placeholder={r.placeholder}
+                  placeholder={r.placeholder ?? "Object ID"}
                   disabled={saving}
+                  aria-invalid={!valid}
+                  aria-describedby={valid ? undefined : `${inputId}-error`}
                   className="input"
                 />
-                <ResultLine role={r} result={results?.[r.role]} testing={testing} />
+                {valid ? (
+                  <ResultLine role={r} result={results?.[r.role]} testing={testing} />
+                ) : (
+                  <p
+                    id={`${inputId}-error`}
+                    role="alert"
+                    className="mt-1 text-xs font-medium text-red-700 dark:text-red-400"
+                  >
+                    ○ {OBJECT_ID_MESSAGE}
+                  </p>
+                )}
               </div>
             </div>
           );

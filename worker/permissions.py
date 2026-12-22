@@ -40,6 +40,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from shared.models import AppConfig
+from shared.object_ids import object_id
 from worker.graph import NO_USAGE_DATA, GraphError
 from worker.ingest import IngestError, build_graph_client
 from worker.policies import SELECTED_GROUPS_TYPE
@@ -311,9 +312,8 @@ async def _probe_group_members(
         )
     except GraphError as exc:
         if exc.status_code == 404:
-            # Not a refusal: the access-group fields accept a display name as
-            # well as an object id, so this is as likely to be a group that has
-            # been renamed or deleted as anything to do with the permission.
+            # Not a refusal: the group has most likely been deleted, or the ID
+            # was mistyped, which says nothing about the permission.
             row["state"] = UNKNOWN
             row["detail"] = (
                 "We couldn't find that group in the directory, so there was "
@@ -376,11 +376,14 @@ async def _walk(
 
 
 def _configured_group(config: AppConfig) -> str | None:
-    """Any group this tenant has configured, for probe 5 to read one member of."""
+    """Any group this tenant has configured, for probe 5 to read one member of.
+
+    A name saved by an older version is passed over: it can't be read.
+    """
     for field in _CONFIG_GROUP_FIELDS:
-        value = getattr(config, field, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+        group_id = object_id(getattr(config, field, None))
+        if group_id:
+            return group_id
     return None
 
 

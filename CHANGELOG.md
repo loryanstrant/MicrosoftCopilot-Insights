@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.1.4 - Access groups accept object IDs only
+
+`v0.1.4` is a prerelease, not stable/latest. Availability must be checked on
+the release page. It keeps the 0.1.3 scope: API, worker and PostgreSQL only,
+with your own trusted HTTPS reverse proxy.
+
+- The five boxes in Settings, Who can see what, accept only an Entra group
+  object ID, or a blank. The screen says so, marks any other value at its box
+  and refuses to save it, and the server refuses it too.
+- Earlier versions accepted a group name. Test groups looked the name up and
+  reported the group as found, but sign-in could not use a name, so members of
+  that group saw only Your coaching. Test groups no longer looks names up.
+- If you saved a name, replace it with the group's object ID: in the Microsoft
+  Entra admin centre open Groups, All groups, the group, then copy Object ID.
+  Until you do, that setting admits nobody and Settings shows an error. It is
+  never treated as blank. The boxes save together, so replace every saved name
+  before saving.
+- An object ID saved in capital letters now matches at sign-in.
+- The product icon is now Lens in chat.
+
+Existing 0.1.3 installations can apply the same remedy without updating: save
+the object ID, in lower case, instead of the name.
+
+The 0.1.1, 0.1.2 and 0.1.3 downloads, tags and image versions remain unchanged.
+Fresh public-source builds and exact-package acceptance are required for 0.1.4.
+The change is checked by automated tests and fictional data, not against a real
+Entra tenant. Windows/Azure installation, cross-version upgrades and
+large-tenant performance remain unqualified.
+
+## After 0.1.3 - Old proxy image removed from GHCR
+
+The separate 0.1.1 Caddy proxy image was deleted from the GitHub Container
+Registry on 15 December 2026 and can no longer be pulled. The 0.1.1 ZIP still
+carries its own copy. The API, worker and PostgreSQL images for 0.1.1, 0.1.2
+and 0.1.3 are unchanged.
+
 ## 0.1.3 - Entra sign-in redirect address fix
 
 `v0.1.3` is a prerelease, not stable/latest. Availability must be checked on

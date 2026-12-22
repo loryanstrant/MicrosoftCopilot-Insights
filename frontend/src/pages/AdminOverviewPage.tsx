@@ -30,6 +30,8 @@ interface AdminOverview {
     exec_view_group: boolean;
     prompt_reader_group?: boolean;
     report_access_group: boolean;
+    /** A name saved by an older version: set, but it admits nobody. */
+    report_access_needs_id?: boolean;
     demo_data: boolean;
     schedule_interval_hours: number | null;
   };
@@ -49,7 +51,7 @@ interface AdminOverview {
   failures_last_7_days: number;
 }
 
-function Check({ ok, label, detail, optional }: { ok: boolean; label: string; detail: string; optional?: boolean }) {
+function Check({ ok, label, detail, optional, problem }: { ok: boolean; label: string; detail: string; optional?: boolean; problem?: string }) {
   return (
     <li className="flex items-start gap-3 border-b border-slate-100 py-2.5 last:border-0 dark:border-slate-700">
       <span
@@ -61,7 +63,7 @@ function Check({ ok, label, detail, optional }: { ok: boolean; label: string; de
       <div className="min-w-0">
         <div className="text-sm font-medium text-slate-800 dark:text-slate-100">
           {label}
-          <span className="sr-only">{ok ? " — done" : optional ? " — optional, not set" : " — not set"}</span>
+          <span className="sr-only">{problem ? ` — ${problem}` : ok ? " — done" : optional ? " — optional, not set" : " — not set"}</span>
         </div>
         <div className="text-xs text-slate-500 dark:text-slate-400">{detail}</div>
       </div>
@@ -207,10 +209,15 @@ export default function AdminOverviewPage() {
                 />
                 <Check ok={s.admin_group} label="Administrators group" detail="Use dedicated admin accounts, not everyday ones" />
                 <Check
-                  ok={s.report_access_group}
-                  optional
+                  ok={s.report_access_group && !s.report_access_needs_id}
+                  optional={!s.report_access_needs_id}
+                  problem={s.report_access_needs_id ? "needs an object ID" : undefined}
                   label="Report-access group"
-                  detail="Optional: limits who can sign in at all"
+                  detail={
+                    s.report_access_needs_id
+                      ? "Needs an object ID. What's saved isn't one, so nobody can sign in with Microsoft. Replace it in Settings"
+                      : "Optional: limits who can sign in at all"
+                  }
                 />
                 <Check ok={s.azure_cost} optional label="Azure cost" detail="Optional: Copilot spend billed through Azure" />
               </ul>

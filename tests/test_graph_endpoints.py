@@ -70,7 +70,6 @@ async def _addresses(client: GraphClient) -> list[str]:
     async for _ in client.iter_directory_users():
         pass
     await client.get_group("g1")
-    await client.find_groups_by_display_name("Group")
     await client.count_group_members("g1")
     await client.get_manager_id("user-1")
     await client.get_tenant_credit_balance()

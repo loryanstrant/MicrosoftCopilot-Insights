@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
@@ -41,6 +40,7 @@ from shared.models import (
     Message,
     Conversation,
 )
+from shared.object_ids import object_id
 from shared.prompt_only import (
     PromptOnlyViolation,
     is_prompt_envelope,
@@ -1056,11 +1056,15 @@ _GROUP_ROLES: tuple[tuple[str, str], ...] = (
     ("admin", "admin_group_id"),
 )
 
-# The group fields are plain text taking a name or an object identifier, so a
-# value shaped like a GUID is looked up by id and anything else by display name.
-_OBJECT_ID = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE
+# Settings refuses anything but an object ID, so only a value saved by an older
+# version can reach this. It is never looked up: finding a group by its name
+# would report "Found" for a setting that admits nobody.
+_NOT_AN_OBJECT_ID = (
+    "This isn't an object ID, so it admits nobody. Replace it with the group's "
+    "object ID from the Microsoft Entra admin centre."
 )
+
+_NOT_FOUND = "We couldn't find a group with that object ID."
 
 _NOT_CONFIGURED = (
     "Microsoft 365 isn't configured yet, so groups can't be looked up. Add the "
@@ -1087,7 +1091,7 @@ def _group_problem(exc: Exception) -> dict[str, Any]:
     if status == 404:
         return {
             "state": "not_found",
-            "detail": "We couldn't find a group with that name.",
+            "detail": _NOT_FOUND,
         }
     # ``text`` above only decides which sentence to show; what gets written down
     # is the label, because a Graph refusal can quote what we sent it
@@ -1104,36 +1108,15 @@ def _group_problem(exc: Exception) -> dict[str, Any]:
 
 async def _check_group(graph: GraphClient, value: str) -> dict[str, Any]:
     """Resolve one configured group and count it, as a row's state and detail."""
+    group_id = object_id(value)
+    if group_id is None:
+        return {"state": "error", "detail": _NOT_AN_OBJECT_ID}
     try:
-        if _OBJECT_ID.fullmatch(value):
-            group = await graph.get_group(value)
-            if group is None:
-                return {
-                    "state": "not_found",
-                    "detail": "We couldn't find a group with that identifier.",
-                }
-        else:
-            matches = await graph.find_groups_by_display_name(value)
-            if not matches:
-                return {
-                    "state": "not_found",
-                    "detail": "We couldn't find a group with that name.",
-                }
-            if len(matches) > 1:
-                # Two groups of the same name admit different people, and we
-                # would be guessing which one this setting means.
-                return {
-                    "state": "error",
-                    "detail": (
-                        f"More than one group is called “{value}”. Use the "
-                        "group's object ID instead, so there's no doubt which "
-                        "one admits people."
-                    ),
-                }
-            group = matches[0]
+        if await graph.get_group(group_id) is None:
+            return {"state": "not_found", "detail": _NOT_FOUND}
         return {
             "state": "found",
-            "member_count": await graph.count_group_members(str(group.get("id"))),
+            "member_count": await graph.count_group_members(group_id),
         }
     except Exception as exc:  # noqa: BLE001 - reported to the caller as prose
         # MSAL raises ValueError for an authority it can't reach and Graph
@@ -1164,7 +1147,7 @@ async def test_group_config(config: AppConfig | None) -> dict[str, Any]:
             logger.info("Access group test could not reach Graph: %s", exc)
     if graph is None:
         # A fresh install, before Microsoft 365 is connected. A blank group is
-        # still honestly blank; a named one cannot be checked, and says so.
+        # still honestly blank; a set one cannot be checked, and says so.
         return {
             "rows": [
                 {"role": role, "group_id": None, "state": "blank"}
@@ -1173,15 +1156,15 @@ async def test_group_config(config: AppConfig | None) -> dict[str, Any]:
                     "role": role,
                     "group_id": value,
                     "state": "error",
-                    "detail": _NOT_CONFIGURED,
+                    "detail": _NOT_CONFIGURED if object_id(value) else _NOT_AN_OBJECT_ID,
                 }
                 for role, value in values
             ]
         }
 
     # Several roles usually name the same group, and five tests of one group are
-    # four Graph calls nobody asked for. Keyed on the value as typed, folded for
-    # case, because Graph matches a display name case-insensitively anyway.
+    # four Graph calls nobody asked for. Folded for case: an object ID in
+    # capitals is the same group.
     checked: dict[str, dict[str, Any]] = {}
     rows: list[dict[str, Any]] = []
     try:

@@ -34,6 +34,8 @@ ROLES = ["report_access", "exec_view", "org_view", "prompt_reader", "admin"]
 OID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 GROUP_ID = "33333333-3333-3333-3333-333333333333"
 OTHER_ID = "44444444-4444-4444-4444-444444444444"
+# Has letters in it, so its capitals differ.
+SHARED = "abcdef01-2345-6789-abcd-ef0123456789"
 
 
 class _FakeGraph:
@@ -44,7 +46,7 @@ class _FakeGraph:
     """
 
     def __init__(self, *, groups=None, counts=None, raises=None):
-        # Keyed by object id or display name, exactly as the lookup asks.
+        # Keyed by object ID, the only thing a group is ever looked up by.
         self.groups = groups or {}
         self.counts = counts or {}
         self.raises = raises
@@ -56,17 +58,6 @@ class _FakeGraph:
         if self.raises:
             raise self.raises
         return self.groups.get(group_id)
-
-    async def find_groups_by_display_name(self, display_name, *, limit=5):
-        self.lookups.append(display_name)
-        if self.raises:
-            raise self.raises
-        # Graph matches a display name case-insensitively; so does this.
-        folded = {k.casefold(): v for k, v in self.groups.items()}
-        found = folded.get(display_name.casefold())
-        if found is None:
-            return []
-        return found if isinstance(found, list) else [found]
 
     async def count_group_members(self, group_id):
         return self.counts.get(group_id)
@@ -139,13 +130,13 @@ async def test_every_group_blank_is_five_blank_rows(session, monkeypatch):
 async def test_found_not_found_and_blank_in_one_answer(session, monkeypatch):
     session.add(
         _configured(
-            report_access_group_id="Copilot reporting",
-            org_view_group_id="Group that moved",
+            report_access_group_id=GROUP_ID,
+            org_view_group_id=OTHER_ID,
         )
     )
     await session.commit()
     fake = _FakeGraph(
-        groups={"Copilot reporting": {"id": GROUP_ID, "displayName": "Copilot reporting"}},
+        groups={GROUP_ID: {"id": GROUP_ID, "displayName": "Copilot reporting"}},
         counts={GROUP_ID: 42},
     )
     monkeypatch.setattr(ingest_mod, "build_graph_client", lambda cfg: fake)
@@ -155,10 +146,10 @@ async def test_found_not_found_and_blank_in_one_answer(session, monkeypatch):
     assert rows["report_access"].state == "found"
     assert rows["report_access"].member_count == 42
     assert rows["report_access"].detail is None
-    assert rows["report_access"].group_id == "Copilot reporting"
+    assert rows["report_access"].group_id == GROUP_ID
 
     assert rows["org_view"].state == "not_found"
-    assert rows["org_view"].detail == "We couldn't find a group with that name."
+    assert rows["org_view"].detail == "We couldn't find a group with that object ID."
     assert rows["org_view"].member_count is None
 
     assert [rows[r].state for r in ("exec_view", "prompt_reader", "admin")] == [
@@ -169,27 +160,30 @@ async def test_found_not_found_and_blank_in_one_answer(session, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_guid_is_looked_up_by_id_and_a_name_by_name(session, monkeypatch):
-    """The inputs are plain text fields, so both shapes have to work."""
-    session.add(
-        _configured(admin_group_id=GROUP_ID, prompt_reader_group_id="Prompt readers")
-    )
+@pytest.mark.parametrize("connected", [True, False])
+async def test_a_name_saved_by_an_older_version_is_an_error_not_a_lookup(
+    session, monkeypatch, connected
+):
+    """Test groups used to find a group by its name and say "Found", while the
+    access check, which needs an object ID, admitted nobody (GitHub issue 2)."""
+    cfg = _configured(report_access_group_id="Copilot reporting", admin_group_id=GROUP_ID)
+    if not connected:
+        cfg.client_secret_encrypted = None
+    session.add(cfg)
     await session.commit()
-    fake = _FakeGraph(
-        groups={
-            GROUP_ID: {"id": GROUP_ID, "displayName": "Administrators"},
-            "Prompt readers": {"id": OTHER_ID, "displayName": "Prompt readers"},
-        },
-        counts={GROUP_ID: 3, OTHER_ID: 1},
-    )
-    monkeypatch.setattr(ingest_mod, "build_graph_client", lambda cfg: fake)
+    fake = _FakeGraph(groups={GROUP_ID: {"id": GROUP_ID}}, counts={GROUP_ID: 3})
+    if connected:
+        monkeypatch.setattr(ingest_mod, "build_graph_client", lambda cfg: fake)
 
     rows = _rows(await admin.test_groups(session=session))
 
-    assert rows["admin"].state == "found" and rows["admin"].member_count == 3
-    assert rows["prompt_reader"].state == "found"
-    assert rows["prompt_reader"].member_count == 1
-    assert fake.lookups == ["Prompt readers", GROUP_ID]
+    assert rows["report_access"].state == "error"
+    assert "isn't an object ID" in rows["report_access"].detail
+    assert rows["report_access"].group_id == "Copilot reporting"
+    assert rows["report_access"].member_count is None
+    # One bad row does not cost the others theirs, and the name is never sent.
+    assert rows["admin"].state == ("found" if connected else "error")
+    assert fake.lookups == ([GROUP_ID] if connected else [])
 
 
 @pytest.mark.asyncio
@@ -201,30 +195,7 @@ async def test_an_unknown_identifier_is_reported_as_not_found(session, monkeypat
     rows = _rows(await admin.test_groups(session=session))
 
     assert rows["admin"].state == "not_found"
-    assert rows["admin"].detail == "We couldn't find a group with that identifier."
-
-
-@pytest.mark.asyncio
-async def test_an_ambiguous_name_says_which_setting_is_in_doubt(session, monkeypatch):
-    """Two groups of one name admit different people; guessing is not an option."""
-    session.add(_configured(org_view_group_id="Reporting"))
-    await session.commit()
-    fake = _FakeGraph(
-        groups={
-            "Reporting": [
-                {"id": GROUP_ID, "displayName": "Reporting"},
-                {"id": OTHER_ID, "displayName": "Reporting"},
-            ]
-        }
-    )
-    monkeypatch.setattr(ingest_mod, "build_graph_client", lambda cfg: fake)
-
-    rows = _rows(await admin.test_groups(session=session))
-
-    assert rows["org_view"].state == "error"
-    assert "More than one group" in rows["org_view"].detail
-    assert "Reporting" in rows["org_view"].detail
-    assert rows["org_view"].member_count is None
+    assert rows["admin"].detail == "We couldn't find a group with that object ID."
 
 
 # --------------------------------------------------------------------------- #
@@ -232,7 +203,7 @@ async def test_an_ambiguous_name_says_which_setting_is_in_doubt(session, monkeyp
 # --------------------------------------------------------------------------- #
 @pytest.mark.asyncio
 async def test_missing_directory_permission_is_named_as_such(session, monkeypatch):
-    session.add(_configured(org_view_group_id="Copilot reporting"))
+    session.add(_configured(org_view_group_id=GROUP_ID))
     await session.commit()
     fake = _FakeGraph(
         raises=GraphError(
@@ -254,7 +225,7 @@ async def test_missing_directory_permission_is_named_as_such(session, monkeypatc
 
 @pytest.mark.asyncio
 async def test_any_other_failure_is_a_sentence_not_an_exception(session, monkeypatch):
-    session.add(_configured(exec_view_group_id="Executives"))
+    session.add(_configured(exec_view_group_id=GROUP_ID))
     await session.commit()
     fake = _FakeGraph(raises=GraphError("Graph 500: upstream exploded", status_code=500))
     monkeypatch.setattr(ingest_mod, "build_graph_client", lambda cfg: fake)
@@ -273,14 +244,14 @@ async def test_any_other_failure_is_a_sentence_not_an_exception(session, monkeyp
 async def test_graph_not_configured_still_answers_every_row(session):
     """A tenant ID saved without a secret: ``build_graph_client`` raises, and
     the card must still get five rows rather than a 500."""
-    session.add(AppConfig(id=1, tenant_id="t", copilot_sku_ids=[], admin_group_id="Admins"))
+    session.add(AppConfig(id=1, tenant_id="t", copilot_sku_ids=[], admin_group_id=GROUP_ID))
     await session.commit()
 
     rows = _rows(await admin.test_groups(session=session))
 
     assert rows["admin"].state == "error"
     assert "isn't configured yet" in rows["admin"].detail
-    assert rows["admin"].group_id == "Admins"
+    assert rows["admin"].group_id == GROUP_ID
     # The other four are genuinely blank, which needs no connection to know.
     assert [rows[r].state for r in ROLES if r != "admin"] == ["blank"] * 4
 
@@ -299,32 +270,29 @@ async def test_no_configuration_row_at_all_is_five_blank_rows(session):
 @pytest.mark.asyncio
 async def test_one_group_shared_by_three_roles_is_looked_up_once(session, monkeypatch):
     """Organisation view and prompt reader are commonly the same group, and the
-    third spelling differs only in case — Graph matches a display name
-    case-insensitively, so that is the same lookup too."""
+    third is the same object ID in capitals, so that is the same lookup too."""
     session.add(
         _configured(
-            org_view_group_id="Copilot reporting",
-            prompt_reader_group_id="Copilot reporting",
-            exec_view_group_id="copilot REPORTING",
+            org_view_group_id=SHARED,
+            prompt_reader_group_id=SHARED,
+            exec_view_group_id=SHARED.upper(),
         )
     )
     await session.commit()
     fake = _FakeGraph(
-        groups={"Copilot reporting": {"id": GROUP_ID, "displayName": "Copilot reporting"}},
-        counts={GROUP_ID: 7},
+        groups={SHARED: {"id": SHARED, "displayName": "Copilot reporting"}},
+        counts={SHARED: 7},
     )
     monkeypatch.setattr(ingest_mod, "build_graph_client", lambda cfg: fake)
 
     rows = _rows(await admin.test_groups(session=session))
 
-    # One lookup, in the spelling of the first row that needed it — executive
-    # view is checked before the other two.
-    assert fake.lookups == ["copilot REPORTING"]
+    assert fake.lookups == [SHARED]
     for role in ("org_view", "prompt_reader", "exec_view"):
         assert rows[role].state == "found"
         assert rows[role].member_count == 7
     # Each row still reports the value its own input holds.
-    assert rows["exec_view"].group_id == "copilot REPORTING"
+    assert rows["exec_view"].group_id == SHARED.upper()
 
 
 # --------------------------------------------------------------------------- #

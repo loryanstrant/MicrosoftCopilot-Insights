@@ -48,6 +48,10 @@ PowerShell script that creates the registration is in [Installation](04-installa
 | `SG-CopilotInsights-OrgView` | Sees organisation-wide pages, including everyone's tasks | AI/adoption leads, CoE |
 | `SG-CopilotInsights-Access` (optional) | Who may open the dashboard at all | Everyone who should see *Your coaching* — usually the Copilot-licensed population |
 
+The names are suggestions for creating the groups. **Settings → Who can see what** takes each
+group's **object ID**, not its name, so note the object ID of each one (Entra admin centre →
+**Groups** → the group → **Overview** → **Object ID**).
+
 Without an organisation-view group nobody sees the organisation pages. Without an admin group
 nobody is an administrator through sign-in (the local break-glass account still is).
 

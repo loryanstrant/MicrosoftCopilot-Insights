@@ -16,8 +16,9 @@ from shared.db import SessionLocal
 from shared.models import AppConfig, AppUser, EntraUser, Conversation
 from shared.security import hash_password
 
-ADMINS = "admins-group"
-ORG = "org-group"
+# Object IDs, because Administration counts a group as set only when it holds one.
+ADMINS = "aaaaaaaa-0000-4000-8000-000000000001"
+ORG = "aaaaaaaa-0000-4000-8000-000000000002"
 
 
 @pytest_asyncio.fixture

@@ -322,3 +322,39 @@ async def test_group_gate_fails_closed_when_graph_errors(session, monkeypatch):
     monkeypatch.setattr(oidc, "build_graph_client", lambda cfg: _FakeGraph(raises=True))
     p = oidc.Principal(object_id=OID, name="a", groups=[])
     assert await oidc.is_group_member(p, GROUP, session) is False
+
+
+@pytest.mark.asyncio
+async def test_a_saved_group_name_admits_nobody_and_is_never_sent(session, monkeypatch):
+    """Not blank, which would let everyone in, and not a Graph call, which
+    refuses a name. Even a matching token claim is not a match."""
+    import api.oidc as oidc
+
+    oidc.reset_group_cache()
+
+    def _boom(cfg):  # pragma: no cover - must never run
+        raise AssertionError("Graph must not be asked about a name")
+
+    monkeypatch.setattr(oidc, "build_graph_client", _boom)
+    p = oidc.Principal(object_id=OID, name="a", groups=["Copilot reporting"])
+    assert await oidc.is_group_member(p, "Copilot reporting", session) is False
+    assert await oidc.is_group_member(p, "   ", session) is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("via_token", [True, False])
+async def test_an_object_id_saved_in_capitals_still_matches(session, monkeypatch, via_token):
+    """Older versions stored the ID as typed; Graph answers in lower case."""
+    import api.oidc as oidc
+
+    oidc.reset_group_cache()
+    session.add(
+        AppConfig(id=1, tenant_id="t", client_id="c", client_secret_encrypted="enc")
+    )
+    await session.commit()
+    group = "abcdef01-2345-6789-abcd-ef0123456789"
+    fake = _FakeGraph(matched=[group])
+    monkeypatch.setattr(oidc, "build_graph_client", lambda cfg: fake)
+    p = oidc.Principal(object_id=OID, name="a", groups=[group] if via_token else [])
+    assert await oidc.is_group_member(p, f" {group.upper()} ", session) is True
+    assert fake.calls == ([] if via_token else [(OID, [group])])

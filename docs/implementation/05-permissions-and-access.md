@@ -32,6 +32,9 @@ workload identities.
 | **Prompt reader** | Prompt-reader group in addition to Organisation view | Other people's user-prompt wording and text search; never the owner-only stronger rewritten brief | Read only |
 | **Administrator** | Member of the admin group, or the local break-glass account | The **Administration** pages only: Admin overview (counts, run outcomes, setup checks), Settings, Historical backfill, Run history. **No reporting data**: no *Your coaching*, no organisation pages, no names or task content | Settings, backfill, run analysis, run history, merge use cases, record opportunity decisions, demo data, branding |
 
+- **Each group is set by its Entra object ID**, in **Settings → Who can see what**. A group name is
+  refused: names aren't unique, and the membership check takes object IDs only. A name saved by a
+  version before 0.1.4 admits nobody until it is replaced with the object ID.
 - **Administering grants no reporting data.** Running the app and reading people's Cowork tasks are
   separate permissions. Groups add access: an administrator who is also in the organisation-view
   group sees those pages as well.

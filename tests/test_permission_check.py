@@ -346,6 +346,24 @@ async def test_no_selected_groups_policy_is_unknown_and_says_why(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_group_name_saved_by_an_older_version_is_passed_over(monkeypatch):
+    """Only an object ID can be read, so the next group that has one is used."""
+    fake = _all_granted(assigned=[])
+    _use(monkeypatch, fake)
+
+    result = await check_permissions(
+        _configured(
+            **{f: "Copilot reporting" for f in perms._CONFIG_GROUP_FIELDS[:-1]},
+            **{perms._CONFIG_GROUP_FIELDS[-1]: GROUP_ID},
+        )
+    )
+
+    assert f"members:{GROUP_ID}" in fake.calls
+    assert not any("Copilot reporting" in call for call in fake.calls)
+    assert _rows(result)["GroupMember.Read.All"]["state"] == "granted"
+
+
+@pytest.mark.asyncio
 async def test_no_group_anywhere_leaves_group_member_unknown(monkeypatch):
     """No policy group and no access group configured: there is no group in this
     tenant to read a member of, and the row says what to do about it."""

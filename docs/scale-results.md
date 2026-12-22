@@ -1,6 +1,6 @@
 # Scale limits for the public preview
 
-The 0.1.3 Docker-first preview is for bounded Linux/amd64 pilots, not a
+The 0.1.4 Docker-first preview is for bounded Linux/amd64 pilots, not a
 qualified large-tenant release. Current prompts-only full-size testing retained
 the expected prompts but failed report-speed targets. No universal supported
 user-count or memory cutoff has been established. Successful smaller tests do

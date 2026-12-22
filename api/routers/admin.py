@@ -54,6 +54,7 @@ from shared.models import (
     UseCaseLabel,
     Opportunity,
 )
+from shared.object_ids import object_id
 from shared.refresh_schedule import clamp_interval_hours, read_schedule
 from worker import analysis as analysis_mod
 from worker import audit as audit_mod
@@ -1210,6 +1211,10 @@ async def overview(session: AsyncSession = Depends(get_session)) -> dict:
     def _set(value: str | None) -> bool:
         return bool((value or "").strip())
 
+    def _group(value: str | None) -> bool:
+        # A saved name admits nobody, exactly as an unset group does.
+        return object_id(value) is not None
+
     return {
         "version": APP_VERSION,
         "build_date": BUILD_DATE,
@@ -1220,11 +1225,19 @@ async def overview(session: AsyncSession = Depends(get_session)) -> dict:
             ),
             "azure_openai": bool(cfg and cfg.aoai_endpoint and cfg.aoai_key_encrypted),
             "azure_cost": bool(cfg and cfg.azure_subscription_ids),
-            "admin_group": _set(cfg.admin_group_id if cfg else None),
-            "org_view_group": _set(cfg.org_view_group_id if cfg else None),
-            "exec_view_group": _set(cfg.exec_view_group_id if cfg else None),
-            "prompt_reader_group": _set(cfg.prompt_reader_group_id if cfg else None),
+            "admin_group": _group(cfg.admin_group_id if cfg else None),
+            "org_view_group": _group(cfg.org_view_group_id if cfg else None),
+            "exec_view_group": _group(cfg.exec_view_group_id if cfg else None),
+            "prompt_reader_group": _group(cfg.prompt_reader_group_id if cfg else None),
+            # Not _group: here unset means anyone can sign in, and a saved name
+            # means nobody can, so it must not read as unset. The second value
+            # is what tells the two apart from a group that works.
             "report_access_group": _set(cfg.report_access_group_id if cfg else None),
+            "report_access_needs_id": bool(
+                cfg
+                and _set(cfg.report_access_group_id)
+                and not _group(cfg.report_access_group_id)
+            ),
             "demo_data": bool(cfg and cfg.demo_persona_user_id),
             "schedule_interval_hours": cfg.schedule_interval_hours if cfg else None,
         },

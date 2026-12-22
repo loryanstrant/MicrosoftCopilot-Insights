@@ -36,6 +36,7 @@ from starlette.concurrency import run_in_threadpool
 from shared.config import settings
 from shared.crypto import decrypt
 from shared.models import AppConfig
+from shared.object_ids import object_id
 from worker.ingest import build_graph_client
 
 logger = logging.getLogger("api.oidc")
@@ -262,7 +263,18 @@ async def is_group_member(
     """
     if not group_id:
         return True
-    if group_id in principal.groups:
+    wanted = object_id(group_id)
+    if wanted is None:
+        # A name saved before only object IDs were accepted. It cannot be
+        # checked, so it admits nobody; treating it as blank would open the
+        # report to everyone.
+        logger.warning(
+            "An access group setting isn't an object ID, so it admits nobody. "
+            "Replace it in Settings, Who can see what."
+        )
+        return False
+    group_id = wanted
+    if group_id in {g.lower() for g in principal.groups}:
         return True
 
     key = (principal.object_id, group_id)
@@ -279,7 +291,7 @@ async def is_group_member(
         client = build_graph_client(cfg)
         try:
             matched = await client.check_member_groups(principal.object_id, [group_id])
-            allowed = group_id in matched
+            allowed = group_id in {str(m).lower() for m in matched}
         finally:
             await client.aclose()
     except Exception as exc:  # network / Graph — fail closed

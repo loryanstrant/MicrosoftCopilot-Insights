@@ -682,26 +682,6 @@ class GraphClient:
                 return None
             raise
 
-    async def find_groups_by_display_name(
-        self, display_name: str, *, limit: int = 5
-    ) -> list[dict[str, Any]]:
-        """Groups whose display name is exactly ``display_name``.
-
-        More than one match is an answer, not an error: a display name is not
-        unique in Entra, so the caller decides what to tell an administrator who
-        named an ambiguous group.
-        """
-        quoted = display_name.replace("'", "''")
-        data = await self._request(
-            f"{self._graph_base}/groups",
-            params={
-                "$select": "id,displayName",
-                "$filter": f"displayName eq '{quoted}'",
-                "$top": limit,
-            },
-        )
-        return data.get("value", [])
-
     async def count_group_members(self, group_id: str) -> int | None:
         """How many people the group holds, counting nested groups.
 

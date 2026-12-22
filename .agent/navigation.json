@@ -5,15 +5,15 @@
     "description": "Self-hosted reporting for **Microsoft Copilot**, including Copilot Cowork. It shows who is using",
     "default_branch": "main",
     "languages": {
-      "Python": 275,
-      "TypeScript": 159,
+      "Python": 276,
+      "TypeScript": 161,
       "JavaScript": 3,
       "PowerShell": 2,
       "Shell": 1
     },
     "topics": [],
     "licence": "MIT License",
-    "file_count": 622
+    "file_count": 626
   },
   "start_here": {
     "readme": "README.md",
@@ -54,8 +54,18 @@
     {
       "path": "CHANGELOG.md",
       "title": "Changelog",
-      "lines": 77,
+      "lines": 113,
       "headings": [
+        {
+          "level": 2,
+          "text": "0.1.4 - Access groups accept object IDs only",
+          "anchor": "014---access-groups-accept-object-ids-only"
+        },
+        {
+          "level": 2,
+          "text": "After 0.1.3 - Old proxy image removed from GHCR",
+          "anchor": "after-013---old-proxy-image-removed-from-ghcr"
+        },
         {
           "level": 2,
           "text": "0.1.3 - Entra sign-in redirect address fix",
@@ -81,7 +91,7 @@
     {
       "path": "DECISIONS.md",
       "title": "Architecture and product boundaries",
-      "lines": 84,
+      "lines": 93,
       "headings": [
         {
           "level": 2,
@@ -112,6 +122,11 @@
           "level": 2,
           "text": "Sign-in redirect address",
           "anchor": "sign-in-redirect-address"
+        },
+        {
+          "level": 2,
+          "text": "Access groups are object IDs",
+          "anchor": "access-groups-are-object-ids"
         },
         {
           "level": 2,
@@ -533,7 +548,7 @@
     {
       "path": "docs/implementation/03-prerequisites.md",
       "title": "03 Prerequisites and requirements",
-      "lines": 113,
+      "lines": 117,
       "headings": [
         {
           "level": 2,
@@ -652,7 +667,7 @@
     {
       "path": "docs/implementation/05-permissions-and-access.md",
       "title": "05 Permissions and access model",
-      "lines": 96,
+      "lines": 99,
       "headings": [
         {
           "level": 2,
@@ -903,7 +918,7 @@
     {
       "path": "docs/implementation/11-operations-runbook.md",
       "title": "11 Operations runbook",
-      "lines": 200,
+      "lines": 201,
       "headings": [
         {
           "level": 2,
@@ -1223,7 +1238,7 @@
     {
       "path": "docs/install/04-connect-microsoft-365.md",
       "title": "4 Connect to Microsoft 365",
-      "lines": 63,
+      "lines": 76,
       "headings": [
         {
           "level": 2,
@@ -1363,7 +1378,7 @@
     {
       "path": "docs/install/09-troubleshooting.md",
       "title": "9 If something goes wrong",
-      "lines": 29,
+      "lines": 30,
       "headings": []
     },
     {
@@ -1485,7 +1500,7 @@
     {
       "path": "release/README.md",
       "title": "Build a Docker-first preview candidate",
-      "lines": 106,
+      "lines": 107,
       "headings": [
         {
           "level": 2,
@@ -1522,7 +1537,7 @@
     {
       "path": "release/ghcr.md",
       "title": "Container image delivery",
-      "lines": 111,
+      "lines": 114,
       "headings": [
         {
           "level": 2,
@@ -1549,7 +1564,7 @@
     {
       "path": "release/publish.md",
       "title": "Publish a Docker-first public preview",
-      "lines": 94,
+      "lines": 95,
       "headings": [
         {
           "level": 2,
@@ -6126,6 +6141,17 @@
         ]
       },
       {
+        "path": "frontend/src/lib/objectId.ts",
+        "symbols": [
+          {
+            "kind": "function",
+            "name": "isObjectIdOrBlank",
+            "parent": "",
+            "signature": "export function isObjectIdOrBlank(value: string): boolean"
+          }
+        ]
+      },
+      {
         "path": "frontend/src/lib/overviewApps.ts",
         "symbols": [
           {
@@ -7298,7 +7324,7 @@
             "kind": "const",
             "name": "VERSION",
             "parent": "",
-            "signature": "VERSION = \"0.1.2\""
+            "signature": "VERSION = \"0.1.3\""
           },
           {
             "kind": "const",
@@ -7310,19 +7336,19 @@
             "kind": "const",
             "name": "ZIP_SHA256",
             "parent": "",
-            "signature": "ZIP_SHA256 = \"5e39b65dcc8121f1f133d61146e2007a97d6e35012870c0f351cc0d3cc1ea04f\""
+            "signature": "ZIP_SHA256 = \"f7dfaafa5bc100a8bf626745314f646f2a851d2022fb5c02065b6849e4b1d517\""
           },
           {
             "kind": "const",
             "name": "SOURCE_COMMIT",
             "parent": "",
-            "signature": "SOURCE_COMMIT = \"3ee595e056cefa33699aa1090677eb27505916cc\""
+            "signature": "SOURCE_COMMIT = \"a44eee520b4aadb840d7cd8915204932bdfc5a59\""
           },
           {
             "kind": "const",
             "name": "PUBLIC_TREE",
             "parent": "",
-            "signature": "PUBLIC_TREE = \"eeb11a8e9431be130de6d293a1fcd4cc0183b1703e05e0683e21005718ad6093\""
+            "signature": "PUBLIC_TREE = \"1ce68d70523d03400a7f689817f547d742099efc318fe984c627b2e76388ca39\""
           },
           {
             "kind": "const",
@@ -8800,6 +8826,23 @@
         ]
       },
       {
+        "path": "shared/object_ids.py",
+        "symbols": [
+          {
+            "kind": "const",
+            "name": "OBJECT_ID_NEEDED",
+            "parent": "",
+            "signature": "OBJECT_ID_NEEDED = ("
+          },
+          {
+            "kind": "function",
+            "name": "object_id",
+            "parent": "",
+            "signature": "object_id(value: str | None) -> str | None"
+          }
+        ]
+      },
+      {
         "path": "shared/outcome_models.py",
         "symbols": [
           {
@@ -9323,7 +9366,7 @@
             "kind": "const",
             "name": "APP_VERSION",
             "parent": "",
-            "signature": "APP_VERSION = \"0.1.3\""
+            "signature": "APP_VERSION = \"0.1.4\""
           },
           {
             "kind": "const",
@@ -11595,6 +11638,7 @@
     "frontend/src/lib/frustration.test.ts",
     "frontend/src/lib/monthlyCoverage.test.ts",
     "frontend/src/lib/navSections.test.ts",
+    "frontend/src/lib/objectId.test.ts",
     "frontend/src/lib/overviewApps.test.ts",
     "frontend/src/lib/overviewDecisions.test.ts",
     "frontend/src/lib/promptPrivacy.test.ts",
@@ -11847,7 +11891,7 @@
   },
   "generated": {
     "source_commit": "HEAD",
-    "content_hash": "aa8c3d2b439c95d2",
+    "content_hash": "809217941b69f190",
     "generator": "navgen"
   }
 }

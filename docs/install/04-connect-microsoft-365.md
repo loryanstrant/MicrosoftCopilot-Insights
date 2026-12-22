@@ -1,6 +1,6 @@
 # 4 Connect to Microsoft 365
 
-> **0.x public preview (0.1.3):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.3` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
+> **0.x public preview (0.1.4):** Docker-first preparation for bounded Linux/amd64 pilots; planned `v0.1.4` prerelease, not stable or a claim of published availability. Windows/Azure installation remains unverified. Same-version update checks do not qualify cross-version upgrades; large-tenant performance is not qualified.
 
 **Who:** a **Global Administrator** of your Microsoft 365 tenant, on any Windows PC that can open
 the dashboard. Allow 15 minutes. You also need the dashboard's **admin password** from the install.
@@ -48,6 +48,19 @@ then **Members**, then **Add members**):
 | Copilot Insights - Executive view | See Overview, Adoption and Cost summary: totals and trends, with nobody named | Senior leaders |
 | Copilot Insights - Organisation view | See organisation-wide reporting, including individual activity and scores, but not prompt wording without Prompt reader | Only the people your privacy and HR contacts have approved. If nobody is in it, nobody sees organisation reporting |
 | *(everyone else with a work account)* | See their own coaching and tasks only | Nobody: this is automatic |
+
+**Settings > Who can see what** in the dashboard shows which group gives each role. Every box there
+takes the group's **object ID**, not its name; a name is refused. The setup menu fills in the three
+groups above for you. To use a different group:
+
+1. Open the **Microsoft Entra admin centre** and choose **Groups**.
+2. Open the group and stay on its **Overview** page.
+3. Copy **Object ID**. It looks like `1a2b3c4d-1111-2222-3333-444455556666`.
+4. Paste it into the box for that role in **Settings > Who can see what**, then choose **Save**.
+5. Choose **Test groups**. The box should say **Found**, with the number of members.
+
+Leave **Report access** blank to let anyone in your organisation sign in. Any other blank box admits
+nobody.
 
 Anyone who can manage groups in Entra, such as your IT team, can add themselves to these groups.
 Agree with your privacy and HR contacts who may change them, and review the members regularly.

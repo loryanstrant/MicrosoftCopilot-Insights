@@ -193,3 +193,98 @@ async def test_the_upn_is_reported_separately_from_the_account_name(client):
         await client.get("/auth/me", headers=_sso_headers(display_name="Ada Lovelace"))
     ).json()
     assert body["upn"] == "ada@strantheavy.example"
+
+
+# --------------------------------------------------------------------------- #
+# Only object IDs are accepted (GitHub issue 2)
+# --------------------------------------------------------------------------- #
+GROUP_FIELDS = [
+    "report_access_group_id",
+    "exec_view_group_id",
+    "org_view_group_id",
+    "prompt_reader_group_id",
+    "admin_group_id",
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", GROUP_FIELDS)
+async def test_a_group_name_is_refused_and_nothing_is_saved(client, field):
+    headers = await _local_admin_headers(client)
+    before = await client.put(
+        "/admin/config", headers=headers, json={field: ADMIN_GROUP, "min_group_size": 7}
+    )
+    assert before.status_code == 200, before.text
+
+    for bad in ("Copilot reporting", ADMIN_GROUP[:-1], ADMIN_GROUP + "0", f"{{{ADMIN_GROUP}}}"):
+        r = await client.put(
+            "/admin/config", headers=headers, json={field: bad, "min_group_size": 9}
+        )
+        assert r.status_code == 422, bad
+        (problem,) = r.json()["detail"]
+        assert problem["loc"] == ["body", field]
+        assert problem["msg"].startswith("Enter the group's object ID, not its name.")
+
+    after = (await client.get("/admin/config", headers=headers)).json()
+    assert after[field] == ADMIN_GROUP
+    # The rest of a refused request isn't half-saved.
+    assert after["min_group_size"] == 7
+
+
+@pytest.mark.asyncio
+async def test_every_box_at_fault_is_named(client):
+    headers = await _local_admin_headers(client)
+    r = await client.put(
+        "/admin/config", headers=headers, json={f: "A name" for f in GROUP_FIELDS}
+    )
+    assert r.status_code == 422
+    assert {p["loc"][-1] for p in r.json()["detail"]} == set(GROUP_FIELDS)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", GROUP_FIELDS)
+async def test_an_object_id_is_tidied_and_blank_clears_it(client, field):
+    headers = await _local_admin_headers(client)
+    r = await client.put(
+        "/admin/config", headers=headers, json={field: f"  {ADMIN_GROUP.upper()} "}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()[field] == ADMIN_GROUP
+    # Leaving the field out is not the same as blanking it.
+    r = await client.put("/admin/config", headers=headers, json={"min_group_size": 6})
+    assert r.json()[field] == ADMIN_GROUP
+    r = await client.put("/admin/config", headers=headers, json={field: "  "})
+    assert r.status_code == 200, r.text
+    assert not r.json()[field]
+
+
+@pytest.mark.asyncio
+async def test_a_saved_name_does_not_count_as_a_group_in_the_setup_checks(client):
+    headers = await _local_admin_headers(client)
+    async with SessionLocal() as s:
+        cfg = await s.get(AppConfig, 1)
+        if cfg is None:
+            cfg = AppConfig(id=1)
+            s.add(cfg)
+        for field in GROUP_FIELDS:
+            setattr(cfg, field, "Copilot reporting")
+        await s.commit()
+
+    r = await client.get("/admin/overview", headers=headers)
+    assert r.status_code == 200, r.text
+    checks = next(
+        v for v in r.json().values() if isinstance(v, dict) and "admin_group" in v
+    )
+    for name in ("admin_group", "org_view_group", "exec_view_group", "prompt_reader_group"):
+        assert checks[name] is False, name
+    # "Not set" there would say anyone can sign in, and nobody can.
+    assert checks["report_access_group"] is True
+    assert checks["report_access_needs_id"] is True
+
+    for value, needs_id in ((ADMIN_GROUP, False), (None, False)):
+        async with SessionLocal() as s:
+            (await s.get(AppConfig, 1)).report_access_group_id = value
+            await s.commit()
+        setup = (await client.get("/admin/overview", headers=headers)).json()["setup"]
+        assert setup["report_access_group"] is (value is not None)
+        assert setup["report_access_needs_id"] is needs_id
