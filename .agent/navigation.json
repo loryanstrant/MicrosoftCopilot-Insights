@@ -54,8 +54,13 @@
     {
       "path": "CHANGELOG.md",
       "title": "Changelog",
-      "lines": 113,
+      "lines": 121,
       "headings": [
+        {
+          "level": 2,
+          "text": "After 0.1.4 - Images also published as latest",
+          "anchor": "after-014---images-also-published-as-latest"
+        },
         {
           "level": 2,
           "text": "0.1.4 - Access groups accept object IDs only",
@@ -91,7 +96,7 @@
     {
       "path": "DECISIONS.md",
       "title": "Architecture and product boundaries",
-      "lines": 93,
+      "lines": 96,
       "headings": [
         {
           "level": 2,
@@ -1537,12 +1542,17 @@
     {
       "path": "release/ghcr.md",
       "title": "Container image delivery",
-      "lines": 114,
+      "lines": 133,
       "headings": [
         {
           "level": 2,
           "text": "Images and pull commands",
           "anchor": "images-and-pull-commands"
+        },
+        {
+          "level": 3,
+          "text": "The latest tag",
+          "anchor": "the-latest-tag"
         },
         {
           "level": 2,
@@ -1564,7 +1574,7 @@
     {
       "path": "release/publish.md",
       "title": "Publish a Docker-first public preview",
-      "lines": 95,
+      "lines": 96,
       "headings": [
         {
           "level": 2,
@@ -7324,7 +7334,7 @@
             "kind": "const",
             "name": "VERSION",
             "parent": "",
-            "signature": "VERSION = \"0.1.3\""
+            "signature": "VERSION = \"0.1.4\""
           },
           {
             "kind": "const",
@@ -7336,25 +7346,37 @@
             "kind": "const",
             "name": "ZIP_SHA256",
             "parent": "",
-            "signature": "ZIP_SHA256 = \"f7dfaafa5bc100a8bf626745314f646f2a851d2022fb5c02065b6849e4b1d517\""
+            "signature": "ZIP_SHA256 = \"6b2c0f442880d69006e975b8e7cbd55229c2714dc2e88a3fbf16f7e00a7f1c14\""
           },
           {
             "kind": "const",
             "name": "SOURCE_COMMIT",
             "parent": "",
-            "signature": "SOURCE_COMMIT = \"a44eee520b4aadb840d7cd8915204932bdfc5a59\""
+            "signature": "SOURCE_COMMIT = \"950b807c9022ac1e2af3fc94c60ad73177a9caf6\""
           },
           {
             "kind": "const",
             "name": "PUBLIC_TREE",
             "parent": "",
-            "signature": "PUBLIC_TREE = \"1ce68d70523d03400a7f689817f547d742099efc318fe984c627b2e76388ca39\""
+            "signature": "PUBLIC_TREE = \"9c0ee67d3e007957433681894a6ff1a4a7895a801a3debee59169f73a33f4863\""
           },
           {
             "kind": "const",
             "name": "CONFIGS",
             "parent": "",
             "signature": "CONFIGS ="
+          },
+          {
+            "kind": "const",
+            "name": "LATEST",
+            "parent": "",
+            "signature": "LATEST = \"latest\""
+          },
+          {
+            "kind": "const",
+            "name": "LATEST_COMPONENTS",
+            "parent": "",
+            "signature": "LATEST_COMPONENTS = (\"api\", \"worker\")"
           },
           {
             "kind": "const",
@@ -7420,13 +7442,19 @@
             "kind": "function",
             "name": "remote_manifest",
             "parent": "",
-            "signature": "remote_manifest(component: str, token: str) -> tuple[dict, str] | None"
+            "signature": "remote_manifest(component: str, token: str, tag: str = VERSION) -> tuple[dict, str] | None"
           },
           {
             "kind": "function",
             "name": "check_remote",
             "parent": "",
             "signature": "check_remote(remote: tuple[dict, str] | None, expected: dict) -> None"
+          },
+          {
+            "kind": "function",
+            "name": "require_newest",
+            "parent": "",
+            "signature": "require_newest(component: str, token: str) -> None"
           },
           {
             "kind": "function",
@@ -7439,6 +7467,12 @@
             "name": "push_image",
             "parent": "",
             "signature": "push_image(component: str, image: dict, token: str) -> None"
+          },
+          {
+            "kind": "function",
+            "name": "put_manifest",
+            "parent": "",
+            "signature": "put_manifest(component: str, image: dict, token: str, tag: str) -> None"
           },
           {
             "kind": "function",
@@ -11890,8 +11924,8 @@
     "tracked_files_only": true
   },
   "generated": {
-    "source_commit": "HEAD",
-    "content_hash": "809217941b69f190",
+    "source_commit": "77287a90f0a36d085d54fcbd3a00d6d0eac01ab6",
+    "content_hash": "b6a45f963d757de2",
     "generator": "navgen"
   }
 }
