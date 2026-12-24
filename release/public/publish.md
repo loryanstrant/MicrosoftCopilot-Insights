@@ -1,7 +1,7 @@
 # Publish a Docker-first public preview
 
 This is a maintainer procedure, not an executing publication action or evidence of
-availability. The planned `v0.1.4` is a 0.1.4 prerelease, not stable/latest. Scope is
+availability. The planned `v0.1.4` is a 0.1.4 prerelease, not stable. Scope is
 bounded Linux/amd64 pilots: a reviewed current-source snapshot and bundled Docker
 ZIP plus separately approved manual GHCR delivery of the same versioned images.
 Do not distribute Git history or video or transfer private registry credentials.
@@ -61,7 +61,8 @@ These links do not establish that a release exists.
 3. Attach only the exact accepted Docker ZIP and its checksum, inventories and
    unfiltered vulnerability results to the `v0.1.4` prerelease. Include installation,
    privacy, security, third-party notices and known limitations. Do not label it
-   stable/latest. Advertise registry pulls only after the separate GHCR checks pass.
+   stable. The GHCR `latest` image tag means the newest published release, not a
+   stable one. Advertise registry pulls only after the separate GHCR checks pass.
 4. From an unauthenticated clean Linux/amd64 environment, download the public ZIP,
    verify hashes and prove packaged installation works without host Python or
    private registry access. Inspect notices, release links and documentation as

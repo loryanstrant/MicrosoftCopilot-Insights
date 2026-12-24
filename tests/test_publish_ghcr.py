@@ -155,6 +155,7 @@ def test_all_destination_checks_precede_upload(monkeypatch, tmp_path):
     monkeypatch.setattr(publisher, "registry_token", lambda *args: "offline-standin")
     monkeypatch.setattr(publisher, "remote_manifest", lambda *args: ({"config": {"digest": "wrong"}}, "x"))
     monkeypatch.setattr(publisher, "push_image", lambda *a: pytest.fail("No upload may run"))
+    monkeypatch.setattr(publisher, "put_manifest", lambda *a: pytest.fail("No tag may move"))
     with pytest.raises(ValueError, match="refusing replacement"):
         publisher.publish({"api": {"config": "approved", "layers": [], "manifest": "accepted"}})
 
@@ -171,31 +172,126 @@ def test_workflow_is_manual_github_only_with_job_scoped_package_write():
     assert "persist-credentials: false" in text
 
 
-def test_successful_publication_checks_all_targets_then_uploads(monkeypatch):
+ACCEPTED = {"config": "sha256:accepted", "layers": ["sha256:layer"], "manifest": "sha256:remote"}
+
+
+@pytest.fixture
+def registry(monkeypatch):
+    """An offline registry: `state` maps (component, tag) to what the tag names."""
     monkeypatch.setattr(publisher, "require_workflow", lambda: None)
     monkeypatch.setenv("GH_TOKEN", "offline-standin")
     monkeypatch.setenv("GITHUB_ACTOR", "offline")
     monkeypatch.setattr(publisher, "registry_token", lambda *args: "offline-standin")
-    expected = {"config": "sha256:accepted", "layers": ["sha256:layer"],
-                "manifest": "sha256:remote"}
-    state = {}
-    events = []
-    def remote(component, token):
-        events.append(("lookup", component))
-        return state.get(component)
-    def upload(component, image, token):
-        events.append(("upload", component))
-        state[component] = ({"config": {"digest": image["config"]},
-                             "layers": [{"digest": d} for d in image["layers"]]}, "sha256:remote")
+    state, events = {}, []
+
+    def remote(component, token, tag=publisher.VERSION):
+        events.append(("lookup", component, tag))
+        return state.get((component, tag))
+
+    def put(component, image, token, tag):
+        events.append(("put", component, tag))
+        state[component, tag] = ({"config": {"digest": image["config"]},
+                                  "layers": [{"digest": d} for d in image["layers"]]}, image["manifest"])
+
     monkeypatch.setattr(publisher, "remote_manifest", remote)
-    monkeypatch.setattr(publisher, "push_image", upload)
-    receipt = publisher.publish({"api": expected, "worker": expected})
-    assert events[:2] == [("lookup", "api"), ("lookup", "worker")]
+    monkeypatch.setattr(publisher, "put_manifest", put)
+    monkeypatch.setattr(publisher, "push_image",
+                        lambda component, image, token: put(component, image, token, publisher.VERSION))
+    monkeypatch.setattr(publisher, "require_newest", lambda *args: None)
+    return state, events
+
+
+def test_successful_publication_checks_all_targets_then_uploads(registry):
+    _, events = registry
+    receipt = publisher.publish({"api": ACCEPTED, "worker": ACCEPTED})
+    assert events[:2] == [("lookup", "api", publisher.VERSION), ("lookup", "worker", publisher.VERSION)]
     assert set(receipt["images"]) == {"api", "worker"}
     assert receipt["public_visibility_verified"] is False
     events.clear()
-    publisher.publish({"api": expected, "worker": expected})
-    assert not any(event[0] == "upload" for event in events)
+    publisher.publish({"api": ACCEPTED, "worker": ACCEPTED})
+    assert not any(event[0] == "put" for event in events)
+
+
+def test_latest_moves_only_after_every_version_and_never_for_postgres(registry):
+    state, events = registry
+    state["api", "latest"] = ({}, "sha256:previous-release")
+    receipt = publisher.publish({c: ACCEPTED for c in ("api", "worker", "postgres")})
+    assert [event[1:] for event in events if event[0] == "put"] == [
+        ("api", publisher.VERSION), ("worker", publisher.VERSION), ("postgres", publisher.VERSION),
+        ("api", "latest"), ("worker", "latest")]
+    assert state["api", "latest"][1] == state["worker", "latest"][1] == ACCEPTED["manifest"]
+    assert receipt["images"]["api"]["latest_ref"].endswith("/api:latest")
+    assert "latest_ref" not in receipt["images"]["postgres"]
+
+
+def test_latest_is_added_to_a_version_published_before_the_tag_existed(registry):
+    state, events = registry
+    for component in ("api", "worker"):
+        publisher.put_manifest(component, ACCEPTED, "offline-standin", publisher.VERSION)
+    events.clear()
+    publisher.publish({"api": ACCEPTED, "worker": ACCEPTED})
+    assert [event for event in events if event[0] == "put"] == [("put", "api", "latest"), ("put", "worker", "latest")]
+
+
+@pytest.mark.parametrize("stale", [None, ({}, "sha256:previous-release")])
+def test_unmoved_latest_fails_the_publication(registry, monkeypatch, stale):
+    state, _ = registry
+    state["api", "latest"] = stale
+    state["api", publisher.VERSION] = ({"config": {"digest": ACCEPTED["config"]},
+                                        "layers": [{"digest": "sha256:layer"}]}, ACCEPTED["manifest"])
+    monkeypatch.setattr(publisher, "put_manifest", lambda *args: None)
+    with pytest.raises(ValueError, match="latest tag does not match"):
+        publisher.publish({"api": ACCEPTED})
+
+
+@pytest.mark.parametrize("ahead", ["api", "worker"])
+def test_newer_published_version_stops_before_any_upload(registry, monkeypatch, ahead):
+    _, events = registry
+
+    def newer(component, token):
+        if component == ahead:
+            raise ValueError("A newer version is already published")
+    monkeypatch.setattr(publisher, "require_newest", newer)
+    with pytest.raises(ValueError, match="newer version"):
+        publisher.publish({"api": ACCEPTED, "worker": ACCEPTED})
+    assert not any(event[0] == "put" for event in events)
+
+
+@pytest.mark.parametrize("tags, link, refusal", [
+    (["0.1.1", publisher.VERSION, "latest"], None, None),
+    (None, None, None),
+    (["0.1.1", "0.1.10"], None, "newer version"),
+    (["0.2.0"], None, "newer version"),
+    (["0.1.1"], "</v2/more>; rel=next", "incomplete"),
+])
+def test_latest_never_moves_backwards(monkeypatch, tags, link, refusal):
+    def respond(request, *, timeout):
+        assert request.full_url.endswith("/api/tags/list?n=1000")
+        headers = Message()
+        if link:
+            headers["Link"] = link
+        return urllib.response.addinfourl(io.BytesIO(json.dumps({"tags": tags}).encode()), headers,
+                                          request.full_url, 200)
+    monkeypatch.setattr(publisher, "authenticated_open", respond)
+    if refusal:
+        with pytest.raises(ValueError, match=refusal):
+            publisher.require_newest("api", "offline-standin")
+    else:
+        publisher.require_newest("api", "offline-standin")
+
+
+@pytest.mark.parametrize("code", [404, 500])
+def test_only_a_missing_package_counts_as_nothing_newer(monkeypatch, code):
+    from urllib.error import HTTPError
+
+    def respond(request, *, timeout):
+        raise HTTPError(request.full_url, code, "offline", Message(), None)
+    monkeypatch.setattr(publisher, "authenticated_open", respond)
+    if code == 404:
+        publisher.require_newest("api", "offline-standin")
+    else:
+        with pytest.raises(HTTPError):
+            publisher.require_newest("api", "offline-standin")
 
 
 def test_exact_oci_blobs_and_manifest_are_uploaded(package, monkeypatch):
@@ -225,6 +321,10 @@ def test_exact_oci_blobs_and_manifest_are_uploaded(package, monkeypatch):
     monkeypatch.setattr(publisher, "registry_request", request)
     publisher.push_image("api", images["api"], "offline-standin")
     assert len(uploads) == 3  # config, layer, then original manifest
+    assert uploads[-1][1] == images["api"]["manifest_bytes"]
+    assert uploads[-1][0].endswith("/api/manifests/" + publisher.VERSION)
+    publisher.put_manifest("api", images["api"], "offline-standin", "latest")
+    assert uploads[-1][0].endswith("/api/manifests/latest")
     assert uploads[-1][1] == images["api"]["manifest_bytes"]
 
 
@@ -351,4 +451,4 @@ def test_publisher_pins_new_preview_without_touching_historical_version():
     assert publisher.PUBLIC_TREE == "9c0ee67d3e007957433681894a6ff1a4a7895a801a3debee59169f73a33f4863"
     assert set(publisher.CONFIGS) == {"api", "worker", "postgres"}
     workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/publish-ghcr.yml").read_text()
-    assert f"group: ghcr-accepted-preview-{publisher.VERSION}" in workflow
+    assert "  group: ghcr-accepted-preview\n  cancel-in-progress: false\n" in workflow

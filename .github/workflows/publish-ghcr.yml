@@ -6,8 +6,9 @@ on:
 permissions:
   contents: read
 
+# One group for every version: overlapping runs could move `latest` backwards.
 concurrency:
-  group: ghcr-accepted-preview-0.1.4
+  group: ghcr-accepted-preview
   cancel-in-progress: false
 
 jobs:

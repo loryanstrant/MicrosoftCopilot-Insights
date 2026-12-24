@@ -155,6 +155,18 @@ def test_release_version_declarations_agree_without_dependency_changes():
         assert lock["packages"][""]["dependencies"][component] == version
 
 
+def test_latest_image_tag_is_described_as_newest_release_not_stable():
+    guide = " ".join(text("release/ghcr.md").split())
+    assert "No `latest`" not in guide
+    assert "`latest` means the newest published release, not a stable one" in guide
+    assert "PostgreSQL has no `latest` tag" in guide
+    for name in ("CHANGELOG.md", "DECISIONS.md", "release/publish.md"):
+        assert "`latest`" in text(name)
+    assert text("CHANGELOG.md") == text("release/public/CHANGELOG.md")
+    assert text("DECISIONS.md") == text("release/public/DECISIONS.md")
+    assert text("release/publish.md") == text("release/public/publish.md")
+
+
 def test_proxy_free_preview_keeps_historical_delivery_distinct():
     for path in ("release/README.md", "release/publish.md", "release/ghcr.md",
                  "release/public/README.md", "release/public/publish.md"):

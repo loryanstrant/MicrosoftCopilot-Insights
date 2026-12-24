@@ -1,5 +1,13 @@
 # Changelog
 
+## After 0.1.4 - Images also published as `latest`
+
+From this change on, publishing a release to the GitHub Container Registry also
+points the `latest` tag of the API and worker images at that release. `latest`
+means the newest published release, not a stable one. Numbered tags are never
+replaced, and PostgreSQL has no `latest` tag. The 0.1.4 ZIP and its images are
+unchanged. See [container image delivery](release/ghcr.md) for availability checks.
+
 ## 0.1.4 - Access groups accept object IDs only
 
 `v0.1.4` is a prerelease, not stable/latest. Availability must be checked on

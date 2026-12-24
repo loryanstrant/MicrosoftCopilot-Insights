@@ -69,7 +69,10 @@ whatever their letter case.
 
 A dedicated manual GitHub workflow publishes only the accepted preview images to
 GHCR, without rebuilding or transferring private registry credentials. Existing
-version tags with different content are refused. Repository linkage, package
+version tags with different content are refused. `latest` is the one tag that moves:
+it follows the newest published API and worker release, never moves to an older one,
+and does not mean stable. PostgreSQL has no `latest` tag, because a later major
+version cannot open an older data directory. Repository linkage, package
 visibility and anonymous access are separate checks. The ZIP remains unchanged;
 see [container image delivery](release/ghcr.md).
 

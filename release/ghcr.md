@@ -34,7 +34,22 @@ docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/worker:0.1.4
 docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/postgres:0.1.4
 ```
 
-No `latest` or stable tag is published by this route. Windows/Azure installation,
+### The `latest` tag
+
+Each publication also points `latest` at the same API and worker images:
+
+```sh
+docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/api:latest
+docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/worker:latest
+```
+
+`latest` means the newest published release, not a stable one. It is the only tag
+that moves; numbered tags are never replaced. Use the same tag for both images,
+back up first, and use a numbered tag if you need to choose when versions change.
+PostgreSQL has no `latest` tag, because a later major version cannot open an older
+data directory.
+
+No stable tag is published by this route. Windows/Azure installation,
 cross-version upgrades and large-tenant performance remain unverified. Existing
 security findings and operating restrictions still apply; registry delivery is
 not a new security certification. See [security information](../SECURITY.md).
@@ -76,7 +91,10 @@ replaces an old tag, ZIP or validation receipt.
    and refuses existing version tags unless the manifest digest, config and
    compressed layer digests all match the accepted image. It never builds or
    changes image labels. After pushing, remote configs and compressed layer digests must
-   match. Authenticated token, manifest and upload requests refuse HTTP redirects,
+   match. Only then does it point `latest` at the same API and worker manifests
+   and check the result. It refuses the whole run, before any push, if a newer
+   version is already published, so re-running an old job cannot move `latest`
+   backwards. Re-running the current version is safe. Authenticated token, manifest and upload requests refuse HTTP redirects,
    including same-host redirects, before forwarding authentication or image bytes.
    The unsigned public ZIP download may follow redirects and is checked against
    the fixed accepted checksum before use. The job summary and
@@ -88,7 +106,8 @@ replaces an old tag, ZIP or validation receipt.
    linkage separately. Once public, a package cannot be made private again;
    never use this step for unreviewed private image bytes.
 6. Check all three retained package pages without signing in and pull all three retained versioned
-   images using an empty Docker credential configuration. Verify remote image
+   images using an empty Docker credential configuration. Check that API and worker
+   `latest` have the same digests as the version just published. Verify remote image
    configs/layers against the accepted ZIP. A green workflow, an authenticated
    pull or a public repository alone does not establish anonymous availability.
 7. Keep the existing ZIP, manifest and validation receipt unchanged. Add registry

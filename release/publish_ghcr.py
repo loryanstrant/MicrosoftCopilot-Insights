@@ -1,4 +1,8 @@
-"""Publish only the accepted proxy-free 0.1.4 image bytes; never rebuild or publish a proxy."""
+"""Publish only the accepted proxy-free 0.1.4 image bytes; never rebuild or publish a proxy.
+
+Version tags are never replaced. `latest` is the one tag that moves: it follows the
+newest published release of the API and worker.
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import tarfile
 import tempfile
@@ -26,6 +31,9 @@ CONFIGS = {
     "worker": "b368b929ede4bc18e7d616d1faddb64d188cd0629d23971ed37d124967a6a879",
     "postgres": "efe634bb694ae8c290c4a1a6c5dde7dea95ea8279b1a000622f71b733bf518ac",
 }
+# PostgreSQL has no moving tag: a later major version cannot open an older data directory.
+LATEST = "latest"
+LATEST_COMPONENTS = ("api", "worker")
 ACCEPT = ", ".join(("application/vnd.oci.image.manifest.v1+json",
                     "application/vnd.docker.distribution.manifest.v2+json"))
 
@@ -130,8 +138,8 @@ def registry_token(component: str, credential: str, actor: str) -> str:
         return json.load(response)["token"]
 
 
-def remote_manifest(component: str, token: str) -> tuple[dict, str] | None:
-    url = f"https://ghcr.io/v2/loryanstrant/microsoftcopilot-insights/{component}/manifests/{VERSION}"
+def remote_manifest(component: str, token: str, tag: str = VERSION) -> tuple[dict, str] | None:
+    url = f"https://ghcr.io/v2/loryanstrant/microsoftcopilot-insights/{component}/manifests/{tag}"
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + token, "Accept": ACCEPT})
     try:
         with authenticated_open(request, timeout=60) as response:
@@ -152,6 +160,23 @@ def check_remote(remote: tuple[dict, str] | None, expected: dict) -> None:
                 and manifest.get("config", {}).get("digest") == expected["config"]
                 and [v["digest"] for v in manifest.get("layers", [])] == expected["layers"],
                 "Existing version tag has different image content; refusing replacement")
+
+
+def require_newest(component: str, token: str) -> None:
+    """Stop a re-run of an older publication from moving `latest` backwards."""
+    url = f"https://ghcr.io/v2/loryanstrant/microsoftcopilot-insights/{component}/tags/list?n=1000"
+    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
+    try:
+        with authenticated_open(request, timeout=60) as response:
+            require(response.headers.get("Link") is None, "Registry tag list is incomplete")
+            tags = json.load(response)["tags"] or []
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return
+        raise
+    versions = [tuple(map(int, tag.split("."))) for tag in tags if re.fullmatch(r"\d+\.\d+\.\d+", tag)]
+    require(max(versions, default=(0,)) <= tuple(map(int, VERSION.split("."))),
+            "A newer version is already published; refusing to move latest backwards")
 
 
 def require_workflow() -> None:
@@ -195,11 +220,16 @@ def push_image(component: str, image: dict, token: str) -> None:
             with registry_request(location, token, method="PUT", data=data) as response:
                 require(response.status == 201 and response.headers.get("Docker-Content-Digest") == digest,
                         "Registry blob upload identity mismatch")
-        content_type = json.loads(image["manifest_bytes"])["mediaType"]
-        with registry_request(base + "/manifests/" + VERSION, token, method="PUT",
-                              data=image["manifest_bytes"], content_type=content_type) as response:
-            require(response.status == 201 and response.headers.get("Docker-Content-Digest") == image["manifest"],
-                    "Registry manifest upload identity mismatch")
+    put_manifest(component, image, token, VERSION)
+
+
+def put_manifest(component: str, image: dict, token: str, tag: str) -> None:
+    url = f"https://ghcr.io/v2/loryanstrant/microsoftcopilot-insights/{component}/manifests/{tag}"
+    content_type = json.loads(image["manifest_bytes"])["mediaType"]
+    with registry_request(url, token, method="PUT",
+                          data=image["manifest_bytes"], content_type=content_type) as response:
+        require(response.status == 201 and response.headers.get("Docker-Content-Digest") == image["manifest"],
+                "Registry manifest upload identity mismatch")
 
 
 def publish(images: dict) -> dict:
@@ -212,6 +242,9 @@ def publish(images: dict) -> dict:
     existing = {c: remote_manifest(c, tokens[c]) for c in images}
     for component, image in images.items():
         check_remote(existing[component], image)
+    moving = [c for c in images if c in LATEST_COMPONENTS]
+    for component in moving:
+        require_newest(component, tokens[component])
     receipt = {"version": VERSION, "zip_sha256": ZIP_SHA256, "platform": "linux/amd64",
                "public_visibility_verified": False, "images": {}}
     for component, image in images.items():
@@ -222,6 +255,17 @@ def publish(images: dict) -> dict:
         require(remote is not None, "Pushed image is absent")
         check_remote(remote, image)
         receipt["images"][component] = {"ref": target, "digest": remote[1], "config_digest": image["config"]}
+    # Only after every version tag is verified, so `latest` never names a partial release.
+    for component in moving:
+        image = images[component]
+        current = remote_manifest(component, tokens[component], LATEST)
+        if current is None or current[1] != image["manifest"]:
+            put_manifest(component, image, tokens[component], LATEST)
+            current = remote_manifest(component, tokens[component], LATEST)
+        require(current is not None and current[1] == image["manifest"],
+                "The latest tag does not match the accepted image")
+        receipt["images"][component]["latest_ref"] = (
+            f"ghcr.io/loryanstrant/microsoftcopilot-insights/{component}:{LATEST}")
     return receipt
 
 
@@ -245,7 +289,8 @@ def main() -> None:
         receipt = publish(images)
         Path("ghcr-publication.json").write_text(json.dumps(receipt, indent=2) + "\n")
         lines = ["## Preview images published", "", "Package visibility still requires a separate public-access check.", ""]
-        lines += [f"- `{v['ref']}`: `{v['digest']}`" for v in receipt["images"].values()]
+        lines += [f"- `{v['ref']}`: `{v['digest']}`" + (" (also `latest`)" if "latest_ref" in v else "")
+                  for v in receipt["images"].values()]
         if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(summary, "a") as output:
                 output.write("\n".join(lines) + "\n")
