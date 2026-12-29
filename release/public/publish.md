@@ -61,7 +61,8 @@ These links do not establish that a release exists.
 3. Attach only the exact accepted Docker ZIP and its checksum, inventories and
    unfiltered vulnerability results to the `v0.1.5` prerelease. Include installation,
    privacy, security, third-party notices and known limitations. Do not label it
-   stable. The GHCR `latest` image tag means the newest published release, not a
+   stable. Mark it as GitHub's latest release, not with GitHub's pre-release flag,
+   and say "preview, not stable" in its notes. The GHCR `latest` image tag means the newest published release, not a
    stable one. Advertise registry pulls only after the separate GHCR checks pass.
 4. From an unauthenticated clean Linux/amd64 environment, download the public ZIP,
    verify hashes and prove packaged installation works without host Python or
