@@ -18,24 +18,26 @@ export interface TickChange {
 
 export const CLEARED_MESSAGE = "Nothing ticked. The report stays as it is until you tick a choice.";
 
-const everythingTicked = ({ selected, cleared }: TickState) => !cleared && selected.length === 0;
+/** A link can select every choice by name, which looks the same as "All". */
+const everythingTicked = ({ selected, cleared }: TickState, all: readonly string[]) =>
+  !cleared && (selected.length === 0 || all.every((v) => selected.includes(v)));
 
 export function isTicked(state: TickState, value: string): boolean {
   return !state.cleared && (state.selected.length === 0 || state.selected.includes(value));
 }
 
-export function bulkLabel(state: TickState): "Unselect all" | "Select all" {
-  return everythingTicked(state) ? "Unselect all" : "Select all";
+export function bulkLabel(state: TickState, all: readonly string[]): "Unselect all" | "Select all" {
+  return everythingTicked(state, all) ? "Unselect all" : "Select all";
 }
 
-export function bulkChange(state: TickState): TickChange {
-  return everythingTicked(state) ? { cleared: true } : { cleared: false, selected: [] };
+export function bulkChange(state: TickState, all: readonly string[]): TickChange {
+  return everythingTicked(state, all) ? { cleared: true } : { cleared: false, selected: [] };
 }
 
 export function toggleChange(state: TickState, value: string, all: readonly string[]): TickChange {
   let next: string[];
   if (state.cleared) next = [value];
-  else if (everythingTicked(state)) next = all.filter((v) => v !== value);
+  else if (everythingTicked(state, all)) next = all.filter((v) => v !== value);
   else if (state.selected.includes(value)) next = state.selected.filter((v) => v !== value);
   else next = [...state.selected, value];
 

@@ -112,10 +112,10 @@ export default function MultiSelect({
             className="input mb-1" />}
           {options.length > 0 && <button
             type="button"
-            onClick={() => apply(bulkChange(ticks))}
+            onClick={() => apply(bulkChange(ticks, allValues))}
             className="mb-1 w-full rounded-md px-2 py-1.5 text-left text-xs font-medium text-brand-600 hover:bg-slate-50 dark:text-brand-400 dark:hover:bg-slate-700"
           >
-            {bulkLabel(ticks)}
+            {bulkLabel(ticks, allValues)}
           </button>}
           <p role="status" className={cleared ? "px-2 pb-1.5 text-xs text-slate-500 dark:text-slate-400" : "sr-only"}>
             {cleared ? CLEARED_MESSAGE : ""}
