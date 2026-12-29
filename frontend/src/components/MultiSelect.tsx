@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { bulkChange, bulkLabel, CLEARED_MESSAGE, isTicked, toggleChange, type TickChange } from "../lib/tickList";
 
 export interface Option {
   value: string;
@@ -13,6 +14,9 @@ export interface Option {
  * (every option is shown as checked). Unchecking one item switches to an
  * explicit include-list of the remaining options, so every chart updates to
  * exclude it. Re-checking everything collapses back to "All".
+ *
+ * "Unselect all" clears the ticks in the open list only. The report keeps its
+ * filter until the first tick, and closing the list brings the old ticks back.
  */
 export default function MultiSelect({
   label,
@@ -29,6 +33,7 @@ export default function MultiSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [cleared, setCleared] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -42,23 +47,17 @@ export default function MultiSelect({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
+  useEffect(() => {
+    if (!open) setCleared(false);
+  }, [open]);
+
   const allValues = options.map((o) => o.value);
   const isAll = selected.length === 0;
-  const isChecked = (v: string) => isAll || selected.includes(v);
+  const ticks = { selected, cleared };
 
-  function toggle(v: string) {
-    let next: string[];
-    if (isAll) {
-      // Currently "all" -> unchecking one means "all except this".
-      next = allValues.filter((x) => x !== v);
-    } else if (selected.includes(v)) {
-      next = selected.filter((x) => x !== v);
-    } else {
-      next = [...selected, v];
-    }
-    // If everything is selected again, collapse to "All" (empty).
-    if (next.length === allValues.length) next = [];
-    onChange(next);
+  function apply(change: TickChange) {
+    setCleared(change.cleared);
+    if (change.selected) onChange(change.selected);
   }
 
   const onlySelected = selected.length === 1 ? options.find((o) => o.value === selected[0]) : undefined;
@@ -73,6 +72,11 @@ export default function MultiSelect({
   return (
     <div className="relative min-w-0 w-44" ref={ref} onKeyDown={(e) => {
       if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); button.current?.focus(); }
+    }} onBlur={(e) => {
+      // Tabbing out closes the list, so Reset never leaves a cleared one open.
+      // Focus moving to an element that contains the list is not leaving it.
+      const to = e.relatedTarget;
+      if (to && !e.currentTarget.contains(to) && !to.contains(e.currentTarget)) setOpen(false);
     }}>
       <label id={`${id}-label`} className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
         {label}
@@ -106,13 +110,16 @@ export default function MultiSelect({
           {options.length > 8 && <input type="search" aria-label={`Search ${label.toLowerCase()}`}
             value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search choices"
             className="input mb-1" />}
-          <button
+          {options.length > 0 && <button
             type="button"
-            onClick={() => onChange([])}
+            onClick={() => apply(bulkChange(ticks, allValues))}
             className="mb-1 w-full rounded-md px-2 py-1.5 text-left text-xs font-medium text-brand-600 hover:bg-slate-50 dark:text-brand-400 dark:hover:bg-slate-700"
           >
-            Select all
-          </button>
+            {bulkLabel(ticks, allValues)}
+          </button>}
+          <p role="status" className={cleared ? "px-2 pb-1.5 text-xs text-slate-500 dark:text-slate-400" : "sr-only"}>
+            {cleared ? CLEARED_MESSAGE : ""}
+          </p>
           {options.length === 0 && (
             <div className="px-2 py-1.5 text-xs text-slate-400">No options</div>
           )}
@@ -124,8 +131,8 @@ export default function MultiSelect({
             >
               <input
                 type="checkbox"
-                checked={isChecked(o.value)}
-                onChange={() => toggle(o.value)}
+                checked={isTicked(ticks, o.value)}
+                onChange={() => apply(toggleChange(ticks, o.value, allValues))}
                 className="h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
               {o.icon && <img src={o.icon} alt="" width={16} height={16} className="shrink-0 object-contain" />}

@@ -6,14 +6,14 @@
     "default_branch": "main",
     "languages": {
       "Python": 276,
-      "TypeScript": 161,
+      "TypeScript": 163,
       "JavaScript": 3,
       "PowerShell": 2,
       "Shell": 1
     },
     "topics": [],
     "licence": "MIT License",
-    "file_count": 626
+    "file_count": 629
   },
   "start_here": {
     "readme": "README.md",
@@ -54,8 +54,13 @@
     {
       "path": "CHANGELOG.md",
       "title": "Changelog",
-      "lines": 121,
+      "lines": 141,
       "headings": [
+        {
+          "level": 2,
+          "text": "0.1.5 - Unselect all in tick-list filters",
+          "anchor": "015---unselect-all-in-tick-list-filters"
+        },
         {
           "level": 2,
           "text": "After 0.1.4 - Images also published as latest",
@@ -96,7 +101,7 @@
     {
       "path": "DECISIONS.md",
       "title": "Architecture and product boundaries",
-      "lines": 96,
+      "lines": 102,
       "headings": [
         {
           "level": 2,
@@ -132,6 +137,11 @@
           "level": 2,
           "text": "Access groups are object IDs",
           "anchor": "access-groups-are-object-ids"
+        },
+        {
+          "level": 2,
+          "text": "A cleared filter is not a filter",
+          "anchor": "a-cleared-filter-is-not-a-filter"
         },
         {
           "level": 2,
@@ -1503,6 +1513,48 @@
       ]
     },
     {
+      "path": "docs/specs/unselect-all-filters.md",
+      "title": "Unselect all in tick-list filters",
+      "lines": 47,
+      "headings": [
+        {
+          "level": 2,
+          "text": "Problem",
+          "anchor": "problem"
+        },
+        {
+          "level": 2,
+          "text": "Users",
+          "anchor": "users"
+        },
+        {
+          "level": 2,
+          "text": "Flow",
+          "anchor": "flow"
+        },
+        {
+          "level": 2,
+          "text": "Acceptance criteria",
+          "anchor": "acceptance-criteria"
+        },
+        {
+          "level": 2,
+          "text": "Integration checklist",
+          "anchor": "integration-checklist"
+        },
+        {
+          "level": 2,
+          "text": "Non-goals",
+          "anchor": "non-goals"
+        },
+        {
+          "level": 2,
+          "text": "Verification",
+          "anchor": "verification"
+        }
+      ]
+    },
+    {
       "path": "release/README.md",
       "title": "Build a Docker-first preview candidate",
       "lines": 107,
@@ -1574,7 +1626,7 @@
     {
       "path": "release/publish.md",
       "title": "Publish a Docker-first public preview",
-      "lines": 96,
+      "lines": 100,
       "headings": [
         {
           "level": 2,
@@ -4991,16 +5043,10 @@
             "signature": "function onDoc(e: MouseEvent)"
           },
           {
-            "kind": "const",
-            "name": "isChecked",
-            "parent": "",
-            "signature": "const isChecked = (v: string)"
-          },
-          {
             "kind": "function",
-            "name": "toggle",
+            "name": "apply",
             "parent": "",
-            "signature": "function toggle(v: string)"
+            "signature": "function apply(change: TickChange)"
           }
         ]
       },
@@ -6367,6 +6413,53 @@
             "name": "SuiteSolution",
             "parent": "",
             "signature": "export interface SuiteSolution"
+          }
+        ]
+      },
+      {
+        "path": "frontend/src/lib/tickList.ts",
+        "symbols": [
+          {
+            "kind": "interface",
+            "name": "TickState",
+            "parent": "",
+            "signature": "export interface TickState"
+          },
+          {
+            "kind": "interface",
+            "name": "TickChange",
+            "parent": "",
+            "signature": "export interface TickChange"
+          },
+          {
+            "kind": "const",
+            "name": "everythingTicked",
+            "parent": "",
+            "signature": "const everythingTicked = ("
+          },
+          {
+            "kind": "function",
+            "name": "isTicked",
+            "parent": "",
+            "signature": "export function isTicked(state: TickState, value: string): boolean"
+          },
+          {
+            "kind": "function",
+            "name": "bulkLabel",
+            "parent": "",
+            "signature": "export function bulkLabel(state: TickState): \"Unselect all\" | \"Select all\""
+          },
+          {
+            "kind": "function",
+            "name": "bulkChange",
+            "parent": "",
+            "signature": "export function bulkChange(state: TickState): TickChange"
+          },
+          {
+            "kind": "function",
+            "name": "toggleChange",
+            "parent": "",
+            "signature": "export function toggleChange(state: TickState, value: string, all: readonly string[]): TickChange"
           }
         ]
       },
@@ -9400,7 +9493,7 @@
             "kind": "const",
             "name": "APP_VERSION",
             "parent": "",
-            "signature": "APP_VERSION = \"0.1.4\""
+            "signature": "APP_VERSION = \"0.1.5\""
           },
           {
             "kind": "const",
@@ -11679,6 +11772,7 @@
     "frontend/src/lib/promptsOnlyReports.test.ts",
     "frontend/src/lib/settingsSource.test.ts",
     "frontend/src/lib/sourceComparison.test.ts",
+    "frontend/src/lib/tickList.test.ts",
     "frontend/src/lib/uiFeedback.test.ts",
     "frontend/src/lib/valueScenario.test.ts",
     "frontend/src/lib/workingHours.test.ts",
@@ -11924,8 +12018,8 @@
     "tracked_files_only": true
   },
   "generated": {
-    "source_commit": "77287a90f0a36d085d54fcbd3a00d6d0eac01ab6",
-    "content_hash": "b6a45f963d757de2",
+    "source_commit": "572fa2fd9ce5a1a2d12b7e94a933a21557bf33db",
+    "content_hash": "60e28ac3e6ce590b",
     "generator": "navgen"
   }
 }
