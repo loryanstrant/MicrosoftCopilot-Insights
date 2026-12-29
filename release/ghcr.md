@@ -1,19 +1,19 @@
 # Container image delivery
 
-The 0.1.4 preview has a separately approved GitHub Container Registry (GHCR)
+The 0.1.5 preview has a separately approved GitHub Container Registry (GHCR)
 delivery route. Publication and anonymous availability must be checked in GitHub;
 this document alone does not prove that packages are public. The downloadable
-[preview ZIP](https://github.com/loryanstrant/MicrosoftCopilot-Insights/releases/tag/v0.1.4)
+[preview ZIP](https://github.com/loryanstrant/MicrosoftCopilot-Insights/releases/tag/v0.1.5)
 remains the recommended installation route, including settings and recovery
 support. Pulling images alone does not configure or install the application.
 
 ## Images and pull commands
 
-The 0.1.4 preview contains API, worker and PostgreSQL only. Supply your own
+The 0.1.5 preview contains API, worker and PostgreSQL only. Supply your own
 trusted HTTPS reverse proxy and restricted backend connection. The published
-0.1.2 and 0.1.3 ZIPs and images, and the 0.1.1 ZIP and its API, worker and PostgreSQL images,
+0.1.2, 0.1.3 and 0.1.4 ZIPs and images, and the 0.1.1 ZIP and its API, worker and PostgreSQL images,
 are historical artefacts and remain unchanged; their receipts are not acceptance of
-the 0.1.4 bytes. The separate 0.1.1 Caddy package was deleted from GHCR on
+the 0.1.5 bytes. The separate 0.1.1 Caddy package was deleted from GHCR on
 15 December 2026 at the owner's request; the 0.1.1 ZIP still carries its own copy.
 
 These versioned Linux/amd64 images are the same accepted image bytes supplied in
@@ -29,9 +29,9 @@ supporting images include the reviewed component rebuilds.
 After public visibility is verified, these pulls require no registry login:
 
 ```sh
-docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/api:0.1.4
-docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/worker:0.1.4
-docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/postgres:0.1.4
+docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/api:0.1.5
+docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/worker:0.1.5
+docker pull ghcr.io/loryanstrant/microsoftcopilot-insights/postgres:0.1.5
 ```
 
 ### The `latest` tag
@@ -56,18 +56,18 @@ not a new security certification. See [security information](../SECURITY.md).
 
 ## Accepted package and source identity
 
-The 0.1.4 delivery record pins the accepted ZIP SHA-256
-`6b2c0f442880d69006e975b8e7cbd55229c2714dc2e88a3fbf16f7e00a7f1c14`
+The 0.1.5 delivery record pins the accepted ZIP SHA-256
+`e043f3585e3ff5b2fab0c579e3436d8531640c7b52afb1b904c44c8a603688be`
 and package/image source freeze
-`950b807c9022ac1e2af3fc94c60ad73177a9caf6`. The public source inventory hash is
-`9c0ee67d3e007957433681894a6ff1a4a7895a801a3debee59169f73a33f4863`.
+`c6cd08c76770df85039e10195876ab07a5955146`. The public source inventory hash is
+`f2978eb9728a3db8d79c1f7d85b3baaa771adc3321c3a5a1ade5e1b4025de3d1`.
 The publisher update is a later delivery commit, not the package's build source.
 The archive and build-time manifest remain unchanged. Validation and publication
 receipts are separate assets; current delivery source may therefore differ from
 the source inside the ZIP without changing the accepted image bytes.
 
 The current publisher requires exactly three components and rejects a proxy or
-any other package, including the historical 0.1.1, 0.1.2 and 0.1.3 ZIPs. It never
+any other package, including the historical 0.1.1, 0.1.2, 0.1.3 and 0.1.4 ZIPs. It never
 replaces an old tag, ZIP or validation receipt.
 
 ## Maintainer publication procedure
@@ -84,7 +84,7 @@ replaces an old tag, ZIP or validation receipt.
    **Run workflow**, choose **main**, then press **Run workflow**. The workflow is
    manual only and has no version or checksum override. Its job uses GitHub's
    built-in credential with contents-read and packages-write permissions.
-4. Inspect the actual job execution. The publisher downloads the accepted v0.1.4
+4. Inspect the actual job execution. The publisher downloads the accepted v0.1.5
    ZIP and checks the fixed SHA-256, release/source identity and all three retained image
    archives/configs/platforms before any push. It copies the OCI blobs and manifest
    byte-for-byte, without Docker recompression. It checks all destinations first
@@ -120,7 +120,7 @@ publisher update and its own acceptance evidence, not an input override.
 For a local offline check, with no Docker or registry writes:
 
 ```sh
-python3 release/publish_ghcr.py --zip /path/to/CopilotInsights-0.1.4.zip --check-only
+python3 release/publish_ghcr.py --zip /path/to/CopilotInsights-0.1.5.zip --check-only
 ```
 
 ## Proxy ownership in current source
@@ -129,5 +129,5 @@ Future packages contain API, worker and PostgreSQL only. Supply your own trusted
 HTTPS reverse proxy, certificates, DNS and restricted private backend connection;
 the API defaults to `127.0.0.1:8005`. The previously published 0.1.1 ZIP is a
 historical artefact, not replaced by this source change. Its old proxy (Caddy)
-package was deleted from GHCR on 15 December 2026 at the owner's request. The owner approved the 0.1.2, 0.1.3 and 0.1.4 previews; exact-artifact acceptance and
+package was deleted from GHCR on 15 December 2026 at the owner's request. The owner approved the 0.1.2, 0.1.3, 0.1.4 and 0.1.5 previews; exact-artifact acceptance and
 successful canonical checks remain mandatory before publication. See [Docker installation](../docs/install/02-install-with-docker.md).

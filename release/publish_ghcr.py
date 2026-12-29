@@ -1,4 +1,4 @@
-"""Publish only the accepted proxy-free 0.1.4 image bytes; never rebuild or publish a proxy.
+"""Publish only the accepted proxy-free 0.1.5 image bytes; never rebuild or publish a proxy.
 
 Version tags are never replaced. `latest` is the one tag that moves: it follows the
 newest published release of the API and worker.
@@ -21,15 +21,15 @@ import urllib.request
 import zipfile
 
 REPOSITORY = "loryanstrant/MicrosoftCopilot-Insights"
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 ZIP_NAME = f"CopilotInsights-{VERSION}.zip"
-ZIP_SHA256 = "6b2c0f442880d69006e975b8e7cbd55229c2714dc2e88a3fbf16f7e00a7f1c14"
-SOURCE_COMMIT = "950b807c9022ac1e2af3fc94c60ad73177a9caf6"
-PUBLIC_TREE = "9c0ee67d3e007957433681894a6ff1a4a7895a801a3debee59169f73a33f4863"
+ZIP_SHA256 = "e043f3585e3ff5b2fab0c579e3436d8531640c7b52afb1b904c44c8a603688be"
+SOURCE_COMMIT = "c6cd08c76770df85039e10195876ab07a5955146"
+PUBLIC_TREE = "f2978eb9728a3db8d79c1f7d85b3baaa771adc3321c3a5a1ade5e1b4025de3d1"
 CONFIGS = {
-    "api": "ae5c15c2d0ecaadd662b584c4ae4003b93f664de1f8fbc0f02a956c11a2d801e",
-    "worker": "b368b929ede4bc18e7d616d1faddb64d188cd0629d23971ed37d124967a6a879",
-    "postgres": "efe634bb694ae8c290c4a1a6c5dde7dea95ea8279b1a000622f71b733bf518ac",
+    "api": "3a2e0df5b648ccc79d5f08e981460190d227474c5a1f7d59aa14117a11b1c38c",
+    "worker": "634bec63ed923d5996971ea12875408f2232cdbf1ff9a020282e2994b573e8bf",
+    "postgres": "cca430d4ba9e689b6304fae70141f72fdcffaaf775dc97896216c3c04339081d",
 }
 # PostgreSQL has no moving tag: a later major version cannot open an older data directory.
 LATEST = "latest"

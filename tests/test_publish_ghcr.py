@@ -445,10 +445,10 @@ def test_retired_proxy_cannot_be_published_directly(monkeypatch):
 
 
 def test_publisher_pins_new_preview_without_touching_historical_version():
-    assert publisher.VERSION == "0.1.4"
-    assert publisher.ZIP_SHA256 == "6b2c0f442880d69006e975b8e7cbd55229c2714dc2e88a3fbf16f7e00a7f1c14"
-    assert publisher.SOURCE_COMMIT == "950b807c9022ac1e2af3fc94c60ad73177a9caf6"
-    assert publisher.PUBLIC_TREE == "9c0ee67d3e007957433681894a6ff1a4a7895a801a3debee59169f73a33f4863"
+    assert publisher.VERSION == "0.1.5"
+    assert publisher.ZIP_SHA256 == "e043f3585e3ff5b2fab0c579e3436d8531640c7b52afb1b904c44c8a603688be"
+    assert publisher.SOURCE_COMMIT == "c6cd08c76770df85039e10195876ab07a5955146"
+    assert publisher.PUBLIC_TREE == "f2978eb9728a3db8d79c1f7d85b3baaa771adc3321c3a5a1ade5e1b4025de3d1"
     assert set(publisher.CONFIGS) == {"api", "worker", "postgres"}
     workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/publish-ghcr.yml").read_text()
     assert "  group: ghcr-accepted-preview\n  cancel-in-progress: false\n" in workflow
