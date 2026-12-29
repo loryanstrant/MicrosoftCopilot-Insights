@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.5 - Unselect all in tick-list filters
+
+`v0.1.5` is a preview, not stable. Availability must be checked on the release
+page. It keeps the 0.1.4 scope: API, worker and PostgreSQL only, with your own
+trusted HTTPS reverse proxy.
+
+- Every tick-list filter now has an Unselect all button, so you can clear the
+  list and tick only the names you want. It says Unselect all when everything is
+  ticked and Select all at any other time, and acts on the whole list even while
+  you are searching.
+- The report stays as it is after Unselect all until you tick a choice. Closing
+  the list without ticking anything brings the old ticks back.
+- Unticking the last ticked choice now leaves the list empty. It used to tick
+  everything again.
+
+There are no database or settings changes. Earlier downloads, tags and numbered
+image versions remain unchanged. Fresh public-source builds and exact-package
+acceptance are required for 0.1.5. Windows/Azure installation and large-tenant
+performance remain unqualified.
+
 ## After 0.1.4 - Images also published as `latest`
 
 From this change on, publishing a release to the GitHub Container Registry also

@@ -1,7 +1,7 @@
 # Publish a Docker-first public preview
 
 This is a maintainer procedure, not an executing publication action or evidence of
-availability. The planned `v0.1.4` is a 0.1.4 prerelease, not stable. Scope is
+availability. The planned `v0.1.5` is a 0.1.5 prerelease, not stable. Scope is
 bounded Linux/amd64 pilots: a reviewed current-source snapshot and bundled Docker
 ZIP plus separately approved manual GHCR delivery of the same versioned images.
 Do not distribute Git history or video or transfer private registry credentials.
@@ -59,7 +59,7 @@ These links do not establish that a release exists.
    all-refs/history mirror or old branches and tags. Verify the maps and contents
    again in the destination tree.
 3. Attach only the exact accepted Docker ZIP and its checksum, inventories and
-   unfiltered vulnerability results to the `v0.1.4` prerelease. Include installation,
+   unfiltered vulnerability results to the `v0.1.5` prerelease. Include installation,
    privacy, security, third-party notices and known limitations. Do not label it
    stable. The GHCR `latest` image tag means the newest published release, not a
    stable one. Advertise registry pulls only after the separate GHCR checks pass.
@@ -70,6 +70,10 @@ These links do not establish that a release exists.
 5. Record the public snapshot identity, exact release checksum, acceptance evidence
    and remaining limitations. Confirm destination refs and disabled unrelated workflows after
    publication. Package creation alone never establishes publication success.
+6. Update the maintainer's own installation to the new release. This is part of
+   every release, not a separate job. Back up its database first, check for new
+   migrations, rehearse the upgrade on an isolated restored copy, then update the
+   API and worker together and confirm the version, health and unchanged data.
 
 See [third-party notices](../THIRD-PARTY-NOTICES.md),
 [scale limitations](../docs/scale-results.md) and
@@ -92,5 +96,5 @@ HTTPS reverse proxy, certificates, DNS and restricted private backend connection
 the API defaults to `127.0.0.1:8005`. The previously published 0.1.1 ZIP is a
 historical artefact, not replaced by this source change. Its separate GHCR proxy
 (Caddy) image was deleted on 15 December 2026 at the owner's request, so it can no
-longer be pulled; the 0.1.1 ZIP still carries its own copy. The owner approved proxy-free 0.1.2, 0.1.3 and 0.1.4 previews; publication still requires
+longer be pulled; the 0.1.1 ZIP still carries its own copy. The owner approved proxy-free 0.1.2, 0.1.3, 0.1.4 and 0.1.5 previews; publication still requires
 exact-artifact acceptance and successful canonical checks. Historical assets are never replaced. See [Docker installation](../docs/install/02-install-with-docker.md).

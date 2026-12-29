@@ -43,7 +43,7 @@ self-improvement and adoption, never employee performance management.
 
 ## Implementer-managed HTTPS
 
-The 0.1.2, 0.1.3 and 0.1.4 previews supply API, worker and PostgreSQL only. Implementers own
+The 0.1.2, 0.1.3, 0.1.4 and 0.1.5 previews supply API, worker and PostgreSQL only. Implementers own
 the reverse proxy, trusted certificate and restricted backend route. Older
 0.1.1 downloads and API, worker and PostgreSQL image versions are historical and
 unchanged; the separate 0.1.1 Caddy image was deleted from GHCR in December 2026.
@@ -64,6 +64,12 @@ settings screen and the server both refuse anything else, and group names are
 never looked up. A name saved by an earlier version is not treated as blank: it
 admits nobody, and Settings marks it until it is replaced. Saved IDs match
 whatever their letter case.
+
+## A cleared filter is not a filter
+
+An empty selection means "All" in the app and the API. Unselect all therefore
+clears the ticks in the open list only: the report keeps its last filter until the
+first tick, and nothing is sent that means "nobody".
 
 ## Container image delivery
 
